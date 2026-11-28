@@ -18915,14 +18915,16 @@ int homeAssistantRequest(const char *method, const String &path, const String &b
     error = "Home Assistant has not been set up in WebConfig";
     return -1;
   }
-  if (!ensureStationConnected()) {
+  // A key press waits at most 6 s for Wi-Fi (15 s before 28 Nov).
+  if (!ensureStationConnected(6000UL)) {
     error = "Could not connect OpenRemote to its saved Wi-Fi network";
     scheduleNetworkShutdown();
     return -1;
   }
+  uint32_t startedMs = millis();
   HTTPClient http;
   http.setConnectTimeout(4000);
-  http.setTimeout(10000);
+  http.setTimeout(8000);
   String url = normaliseHomeAssistantUrl(haBaseUrl) + path;
   if (!http.begin(url)) {
     error = "Could not reach Home Assistant at " + url;
@@ -18933,6 +18935,11 @@ int homeAssistantRequest(const char *method, const String &path, const String &b
   int status = strcmp(method, "POST") == 0 ? http.POST(body) : http.GET();
   if (status > 0) response = http.getString();
   http.end();
+  uint32_t tookMs = millis() - startedMs;
+  if (tookMs > 1500UL) {
+    Serial.printf("Home Assistant: %s %s took %lu ms (status %d, RSSI %d)\n", method, path.c_str(),
+                  (unsigned long)tookMs, status, (int)WiFi.RSSI());
+  }
   if (status <= 0) {
     error = String("Home Assistant did not answer (") + status + ")";
   } else if (status == 401 || status == 403) {
@@ -19130,7 +19137,10 @@ void sendHomeAssistantWatchListToDock() {
                 (unsigned)count, count == 1 ? "y" : "ies");
 }
 
+uint32_t haConnectStartedMs = 0;   // holdHomeAssistantRadio()'s background reconnect
+
 void releaseHomeAssistantRadio() {
+  haConnectStartedMs = 0;
   if (!haDirectOwnsRadio) return;
   haDirectOwnsRadio = false;
   scheduleNetworkShutdown();
@@ -19167,22 +19177,39 @@ void pollNowPlaying(uint32_t now);
 void nowPlayingNoteCommand(const DeviceCommand &command, bool sent);
 
 /* Brings the station up for direct Home Assistant reads, or says it could not. */
+/*
+  Never waits: if the station is down it starts connecting and says "not
+  yet", and later calls find it up. Waiting here (up to 12 s, before 28 Nov)
+  froze the screen and dropped taps whenever the Wi-Fi blipped - the deck's
+  10-20 s hangs. Gives up for 30 s if 12 s of trying gets nowhere.
+*/
 bool holdHomeAssistantRadio(uint32_t now) {
   if (WiFi.status() == WL_CONNECTED) {
+    if (haConnectStartedMs) {
+      Serial.printf("Home Assistant: Wi-Fi back after %lu ms (RSSI %d)\n",
+                    (unsigned long)(now - haConnectStartedMs), (int)WiFi.RSSI());
+      haConnectStartedMs = 0;
+    }
     haDirectOwnsRadio = true;
     return true;
   }
   if (!hasAnyWifiProfile()) return false;
-  wifiOn = true;
-  ensureSelectedWifiProfile();
-  haDirectOwnsRadio = true;
-  networkShutdownAtMs = 0;
-  if (!ensureStationConnected(12000UL)) {
-    releaseHomeAssistantRadio();
-    haPollNextMs = now + 30000UL;
+  if (!haConnectStartedMs) {
+    wifiOn = true;
+    ensureSelectedWifiProfile();
+    haDirectOwnsRadio = true;
+    networkShutdownAtMs = 0;
+    haConnectStartedMs = now ? now : 1;
+    Serial.println("Home Assistant: Wi-Fi down, reconnecting in the background");
+    startNetworkStack();
     return false;
   }
-  return true;
+  if ((uint32_t)(now - haConnectStartedMs) < 12000UL) return false;
+  Serial.println("Home Assistant: Wi-Fi did not come back in 12 s; trying again in 30 s");
+  haConnectStartedMs = 0;
+  releaseHomeAssistantRadio();
+  haPollNextMs = now + 30000UL;
+  return false;
 }
 
 /*
