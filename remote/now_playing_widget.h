@@ -525,13 +525,15 @@ static void npCopyText(const char *source, char *destination, size_t size) {
   draws. A receiver's attribute block is small; an Apple TV's is not much
   bigger, and the filter keeps anything else out of memory.
 */
-bool npReadHa(NpEntityState &s, const char *entityId) {
+/*
+  Fills one state from a Home Assistant /api/states answer. Run on the loop,
+  with the answer the background reader fetched (below).
+*/
+static bool npParseHa(NpEntityState &s, const char *entityId, int status, const String &response,
+                      const String &error, bool logFailure) {
   if (!entityId || !entityId[0]) return false;
-  String response, error;
-  int status = homeAssistantRequest("GET", String("/api/states/") + entityId, "",
-                                    response, error);
   if (status < 200 || status >= 300) {
-    Serial.printf("Now Playing: could not read %s - %s\n", entityId, error.c_str());
+    if (logFailure) Serial.printf("Now Playing: could not read %s - %s\n", entityId, error.c_str());
     if (status == 404) {
       s.valid = false;
       strlcpy(s.entity, entityId, sizeof(s.entity));
@@ -665,6 +667,150 @@ bool npReadHa(NpEntityState &s, const char *entityId) {
   s = next;
   if (changed) npDirty = true;
   return true;
+}
+
+/* -------------------------------------------------- background reads *
+  Home Assistant reads for the faces run on a small task of their own, so a
+  slow answer or a Wi-Fi stall never freezes the screen or swallows a tap -
+  on the deck, a 10-20 s hang was the loop waiting out HTTP timeouts. The
+  loop hands over one entity at a time (npFetchStart) and picks the answer
+  up when it is ready (npFetchCollect), filling every state that reads that
+  entity. The task touches only the strings below: no LVGL, SD or widget
+  state, which belong to the loop.
+*/
+enum : uint8_t { NP_FETCH_IDLE, NP_FETCH_BUSY, NP_FETCH_DONE };
+static volatile uint8_t npFetchState = NP_FETCH_IDLE;
+static TaskHandle_t npFetchTask = nullptr;
+static bool npFetchTaskFailed = false;
+static char npFetchEntity[64];
+static String npFetchUrl, npFetchToken;      // written by the loop while idle
+static String npFetchBody, npFetchError;     // written by the task while busy
+static volatile int npFetchStatus = 0;
+static volatile uint32_t npFetchStartedMs = 0, npFetchTookMs = 0;
+
+static void npFetchWorker(void *) {
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (npFetchState != NP_FETCH_BUSY) continue;
+    uint32_t started = millis();
+    int status = -1;
+    String body, error;
+    if (WiFi.status() != WL_CONNECTED) {
+      error = "Wi-Fi is not connected";
+    } else {
+      HTTPClient http;
+      http.setConnectTimeout(3000);
+      http.setTimeout(5000);
+      if (!http.begin(npFetchUrl)) {
+        error = "Could not reach Home Assistant";
+      } else {
+        http.addHeader("Authorization", "Bearer " + npFetchToken);
+        status = http.GET();
+        if (status > 0) body = http.getString();
+        http.end();
+        if (status <= 0) error = String("Home Assistant did not answer (") + status + ")";
+        else if (status == 401 || status == 403) error = "Home Assistant rejected the access token";
+        else if (status < 200 || status >= 300) error = String("Home Assistant returned HTTP ") + status;
+      }
+    }
+    npFetchBody = body;
+    npFetchError = error;
+    npFetchStatus = status;
+    npFetchTookMs = millis() - started;
+    __sync_synchronize();
+    npFetchState = NP_FETCH_DONE;
+  }
+}
+
+static bool npFetchBusy() { return npFetchState != NP_FETCH_IDLE; }
+
+/* Hands one read to the task. False if one is already under way. */
+static bool npFetchStart(const char *entityId) {
+  if (npFetchState != NP_FETCH_IDLE || !entityId || !entityId[0]) return false;
+  if (!haBaseUrl.length() || !haToken.length()) return false;
+  if (!npFetchTask) {
+    if (xTaskCreatePinnedToCore(npFetchWorker, "npFetch", 8192, nullptr, 1, &npFetchTask, 0) != pdPASS) {
+      npFetchTask = nullptr;
+      npFetchTaskFailed = true;
+      Serial.println("Now Playing: could not start the background reader; reading on the loop");
+      return false;
+    }
+  }
+  strlcpy(npFetchEntity, entityId, sizeof(npFetchEntity));
+  npFetchUrl = normaliseHomeAssistantUrl(haBaseUrl) + "/api/states/" + entityId;
+  npFetchToken = haToken;
+  npFetchStartedMs = millis();
+  __sync_synchronize();
+  npFetchState = NP_FETCH_BUSY;
+  xTaskNotifyGive(npFetchTask);
+  return true;
+}
+
+static void npPickShown();
+
+/* Takes a finished read and fills every state that reads that entity. */
+static void npFetchCollect() {
+  if (npFetchState == NP_FETCH_BUSY) {
+    // Logged once if a read is taking a long time, so a hang shows in the log.
+    static uint32_t warnedFor = 0;
+    uint32_t started = npFetchStartedMs;
+    if (started != warnedFor && millis() - started > 6000UL) {
+      warnedFor = started;
+      Serial.printf("Now Playing: still waiting on %s after %lu ms (Wi-Fi %s, RSSI %d)\n",
+                    npFetchEntity, (unsigned long)(millis() - started),
+                    WiFi.status() == WL_CONNECTED ? "up" : "down", (int)WiFi.RSSI());
+    }
+    return;
+  }
+  if (npFetchState != NP_FETCH_DONE) return;
+  __sync_synchronize();
+  char entity[64];
+  strlcpy(entity, npFetchEntity, sizeof(entity));
+  String body = npFetchBody, error = npFetchError;
+  int status = npFetchStatus;
+  uint32_t took = npFetchTookMs;
+  npFetchBody = String();
+  npFetchError = String();
+  npFetchState = NP_FETCH_IDLE;
+  if (took > 1500UL) {
+    Serial.printf("Now Playing: reading %s took %lu ms (%s, RSSI %d)\n", entity,
+                  (unsigned long)took, status > 0 ? "answered" : error.c_str(), (int)WiFi.RSSI());
+  }
+  if (!npStorageReady()) return;
+  bool logged = false;
+  uint8_t keep = npCurIndex;
+  for (uint8_t i = 0; i < npSetupCount; i++) {
+    npUse(i);
+    bool hit = false;
+    for (uint8_t m = 0; m < npCur->mediaCount; m++) {
+      if (npCur->media[m].type == NP_SRC_HA && !strcmp(npCur->media[m].entity, entity)) {
+        npParseHa(npRt->media[m], entity, status, body, error, !logged);
+        logged = hit = true;
+      }
+    }
+    if (npCur->volume.type == NP_SRC_HA && !strcmp(npCur->volume.entity, entity)) {
+      npParseHa(npRt->volume, entity, status, body, error, !logged);
+      logged = hit = true;
+    }
+    if (hit) npPickShown();
+  }
+  npUse(keep);
+}
+
+/*
+  Asks for one entity. The answer arrives through npFetchCollect(), so this
+  returns false; it reads on the loop only if the task could not be started.
+*/
+bool npReadHa(NpEntityState &s, const char *entityId) {
+  if (!entityId || !entityId[0]) return false;
+  if (!npFetchTaskFailed) {
+    npFetchStart(entityId);
+    if (!npFetchTaskFailed) return false;
+  }
+  String response, error;
+  int status = homeAssistantRequest("GET", String("/api/states/") + entityId, "",
+                                    response, error);
+  return npParseHa(s, entityId, status, response, error, true);
 }
 
 /* ---------------------------------------------------- other sources *
@@ -1110,7 +1256,7 @@ static bool npArtLoadFromCard(const char *path, const char *key) {
 /* Downloads, decodes and caches one picture. Blocking, like every other
    network read here, and only ever run with the widget on screen. */
 static bool npArtDownload(const char *picture, const char *key, const char *path) {
-  if (!ensureStationConnected(8000UL)) return false;
+  if (WiFi.status() != WL_CONNECTED) return false;   // never wait for Wi-Fi on the loop
   if (!haBaseUrl.length() && strncmp(picture, "http", 4) != 0) return false;
   String url = picture;
   String base = normaliseHomeAssistantUrl(haBaseUrl);
@@ -1372,6 +1518,9 @@ static void npReadVolume() {
 
 /* One read for the current setup, if one is due. */
 static void npPollSetup(uint32_t now) {
+  // One background read at a time; what is due waits for it rather than
+  // being dropped (a read-back after a key press, say).
+  if (npFetchBusy()) return;
   bool pollShown = npRt->shown < npCur->mediaCount && npPolled(npCurMedia);
   bool pollVolume = npPolled(npCur->volume);
   bool volumeIsShown = pollShown && npSameEntry(npCurMedia, npCur->volume);
@@ -1894,6 +2043,9 @@ static lv_obj_t *npKey(lv_obj_t *parent, int x, int y, int w, int h, const char 
   lv_obj_set_style_bg_color(key, lvRgb(70, 90, 115), LV_STATE_PRESSED);
   lv_obj_add_flag(key, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_clear_flag(key, LV_OBJ_FLAG_SCROLLABLE);
+  // A little touch slack round every key; they sit 6px apart. (The row
+  // holding them gets the same, or LVGL never looks past its edge.)
+  lv_obj_set_ext_click_area(key, 3);
   lv_obj_add_event_cb(key, npActionEvent, LV_EVENT_CLICKED,
                       (void *)(uintptr_t)(((uintptr_t)npBuildingSetup << 16) |
                                           ((uintptr_t)index << 8) | action));
@@ -1974,6 +2126,7 @@ bool nowPlayingExpandedOpen();
 /* The transport row (back, play/pause, forward) centred at y, keys h high. */
 static void npBuildTransport(NowPlayingUi *ui, lv_obj_t *panel, int width, int y, int h) {
   ui->transport = npBox(panel, 0, y, width, h);
+  lv_obj_set_ext_click_area(ui->transport, 3);
   int side = h - 6;
   npKey(ui->transport, width / 2 - 78, 3, 50, side, LV_SYMBOL_PREV, &lv_font_montserrat_14,
         NP_ACT_BACK, 0, &ui->backLabel);
@@ -1999,21 +2152,22 @@ static void npBuildVolumeRow(NowPlayingUi *ui, lv_obj_t *panel, int width, int y
   ui->volValue = makeWidgetLabel(panel, "--", width - 92, y + 2, &lv_font_montserrat_18,
                                  textPrimary(), 80, LV_TEXT_ALIGN_RIGHT);
   bool receiver = npSettings.allowInput || npSettings.allowSoundMode;
-  ui->volKeys = npBox(panel, 0, y + 24, width, 26);
+  ui->volKeys = npBox(panel, 0, y + 23, width, 28);
+  lv_obj_set_ext_click_area(ui->volKeys, 3);
   int keyW = receiver ? 44 : (width - 24 - 12) / 3;
   int x = 12;
-  npKey(ui->volKeys, x, 0, keyW, 24, LV_SYMBOL_MINUS, &lv_font_montserrat_12, NP_ACT_VOLUME_DOWN);
+  npKey(ui->volKeys, x, 0, keyW, 27, LV_SYMBOL_MINUS, &lv_font_montserrat_12, NP_ACT_VOLUME_DOWN);
   x += keyW + 6;
-  npKey(ui->volKeys, x, 0, keyW, 24, LV_SYMBOL_MUTE, &lv_font_montserrat_12, NP_ACT_MUTE, 0,
+  npKey(ui->volKeys, x, 0, keyW, 27, LV_SYMBOL_MUTE, &lv_font_montserrat_12, NP_ACT_MUTE, 0,
         &ui->muteLabel);
   x += keyW + 6;
-  npKey(ui->volKeys, x, 0, keyW, 24, LV_SYMBOL_PLUS, &lv_font_montserrat_12, NP_ACT_VOLUME_UP);
+  npKey(ui->volKeys, x, 0, keyW, 27, LV_SYMBOL_PLUS, &lv_font_montserrat_12, NP_ACT_VOLUME_UP);
   x += keyW + 6;
   if (receiver) {
-    ui->receiverBtn = npKey(ui->volKeys, x, 0, width - 12 - x, 24,
+    ui->receiverBtn = npKey(ui->volKeys, x, 0, width - 12 - x, 27,
                             npSettings.allowInput ? "Inputs " LV_SYMBOL_RIGHT
                                                   : "Sound " LV_SYMBOL_RIGHT,
-                            &lv_font_montserrat_10, NP_ACT_SHOW_RECEIVER);
+                            &lv_font_montserrat_12, NP_ACT_SHOW_RECEIVER);
   }
   ui->volPowerBtn = npKey(panel, 12, y + 24, width - 24, 24, LV_SYMBOL_POWER " Turn on",
                           &lv_font_montserrat_12, NP_ACT_VOLUME_POWER);
@@ -2849,6 +3003,7 @@ void serviceNowPlaying(uint32_t now) {
     npPendingAction = NP_ACT_NONE;
     if (npUse(npPendingSetup)) runNowPlayingAction(action, index);
   }
+  npFetchCollect();
   if (npPopup && npPopupUntilMs && (int32_t)(now - npPopupUntilMs) >= 0) npHideVolumePopup();
   if (displaySleeping) {
     if (npPopup) npHideVolumePopup();
