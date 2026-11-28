@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="openremote-webconfig-version" content="3.50">
-<title>OpenRemote Web Config v3.50</title>
+<meta name="openremote-webconfig-version" content="3.50.2">
+<title>OpenRemote Web Config v3.50.2</title>
 <style>
 :root{--bg:#07101c;--side:#081629;--panel:#101d31;--panel2:#0c1728;--line:rgba(255,255,255,.1);--line2:rgba(255,255,255,.06);--text:#f4f8ff;--muted:#91a4bd;--muted2:#60748f;--blue:#2f8cff;--blue2:#58a6ff;--green:#30d158;--red:#ff453a;--orange:#ff9f0a}
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:radial-gradient(circle at 70% 8%,rgba(47,140,255,.22),transparent 34%),radial-gradient(circle at 20% 88%,rgba(77,215,255,.12),transparent 33%),linear-gradient(135deg,#050a12,#07101c 55%,#0b1627);overflow:hidden}.app{height:100%;display:grid;grid-template-columns:260px 1fr}.sidebar{position:relative;padding:24px 18px;border-right:1px solid var(--line);background:radial-gradient(circle at 38% 8%,rgba(47,140,255,.22),transparent 30%),linear-gradient(180deg,rgba(13,28,48,.96),rgba(6,13,23,.98));box-shadow:10px 0 50px rgba(0,0,0,.25)}.brand{display:grid;grid-template-columns:48px 1fr;grid-template-rows:auto auto auto;column-gap:13px;align-items:center;margin-bottom:28px}.logo{grid-row:1/4;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#2f8cff 0 27%,transparent 28%),radial-gradient(circle at 50% 50%,transparent 0 48%,#2f8cff 49% 66%,transparent 67%),radial-gradient(circle at 50% 50%,rgba(47,140,255,.35),transparent 70%);box-shadow:0 0 24px rgba(47,140,255,.48)}.brandName{font-weight:900;font-size:20px;line-height:1}.brandSub{font-size:11px;letter-spacing:.25em;color:var(--muted);margin-top:4px;text-transform:uppercase}.sidebarVersion{font-size:12px;color:var(--muted2);margin-top:6px}.nav{display:flex;flex-direction:column;gap:8px}.navBtn{border:0;width:100%;color:var(--muted);background:transparent;border-radius:16px;padding:14px;text-align:left;display:flex;align-items:center;gap:12px;cursor:pointer;font-size:15px;font-weight:750}.navBtn svg{width:20px;height:20px}.navBtn.active{color:#fff;background:linear-gradient(135deg,rgba(47,140,255,.28),rgba(77,215,255,.10));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}.navBtn.disabled{opacity:.42;cursor:default}.sideStatus{position:absolute;left:18px;right:18px;bottom:18px;padding:14px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.035);color:var(--muted);font-size:13px}.statusDot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 14px rgba(48,209,88,.55);margin-right:8px}.statusTitle{color:#fff;font-weight:800;margin-bottom:7px}.content{min-width:0;height:100%;overflow:auto;padding:26px}.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:22px}.kicker{color:var(--blue2);font-weight:900;letter-spacing:.18em;text-transform:uppercase;font-size:12px;margin-bottom:8px}h1{margin:0;font-size:34px;letter-spacing:-.035em}.subtitle{color:var(--muted);font-size:15px;margin-top:7px}.topPill{border:1px solid var(--line);background:rgba(255,255,255,.045);border-radius:999px;padding:10px 14px;color:var(--muted);display:flex;gap:8px;align-items:center;white-space:nowrap}.grid{display:grid;grid-template-columns:minmax(350px,.86fr) minmax(480px,1.14fr);gap:22px}.card{border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.028)),rgba(8,18,31,.78);box-shadow:0 24px 80px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06);border-radius:28px;overflow:hidden}.hero{min-height:640px;position:relative;padding:28px;background:radial-gradient(circle at 72% 32%,rgba(47,140,255,.36),transparent 35%),radial-gradient(circle at 38% 76%,rgba(77,215,255,.12),transparent 38%),linear-gradient(150deg,rgba(13,32,57,.95),rgba(7,16,28,.96))}.hero h2{font-size:40px;line-height:.98;letter-spacing:-.045em;margin:0 0 13px}.hero p{color:var(--muted);font-size:16px;line-height:1.5;max-width:380px;margin:0}.remoteStage{height:340px;display:flex;align-items:center;justify-content:center;margin:22px 0 18px;position:relative}.remoteGlow{position:absolute;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(47,140,255,.35),transparent 62%);filter:blur(12px)}.remoteBody{width:145px;height:310px;border-radius:38px;position:relative;background:linear-gradient(180deg,#222a35,#0e141d 52%,#070b12);box-shadow:0 36px 58px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.11)}.remoteScreen{position:absolute;left:24px;right:24px;top:24px;height:82px;border-radius:17px;background:linear-gradient(160deg,#2f8cff,#071c37 72%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 0 28px rgba(47,140,255,.25)}.remoteDpad{position:absolute;left:42px;top:130px;width:62px;height:62px;border-radius:50%;border:13px solid #283445;background:#111923}.remoteBtn{position:absolute;width:16px;height:16px;border-radius:50%;background:#2d3848}.b1{left:35px;top:220px}.b2{left:65px;top:220px}.b3{left:95px;top:220px}.b4{left:42px;top:252px;background:#2f8cff}.b5{left:68px;top:252px;background:#30d158}.b6{left:94px;top:252px;background:#ff453a}.featureGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}.feature{display:flex;gap:11px;align-items:center;padding:13px;border:1px solid var(--line2);border-radius:18px;background:rgba(255,255,255,.035)}.feature svg{width:24px;height:24px;color:var(--blue2);flex:0 0 auto}.feature b{display:block;font-size:14px}.feature span{display:block;color:var(--muted);font-size:12px;margin-top:2px}.contents{min-height:640px;padding:24px}.contentsHead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}.contents h2{font-size:26px;margin:0 0 7px;letter-spacing:-.025em}.contents p{margin:0;color:var(--muted);line-height:1.45}.dbPanel{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;padding:18px;border-radius:22px;border:1px solid rgba(47,140,255,.20);background:linear-gradient(135deg,rgba(47,140,255,.14),rgba(255,255,255,.035));margin-bottom:18px}.dbTitle{font-weight:900;font-size:17px}.dbMeta{color:var(--muted);font-size:13px;margin-top:5px}.badge{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border-radius:999px;font-size:12px;font-weight:850;background:rgba(48,209,88,.12);color:#b7f7c7;border:1px solid rgba(48,209,88,.26)}.activityList{display:flex;flex-direction:column;gap:14px}.activity{border:1px solid var(--line);border-radius:24px;background:rgba(255,255,255,.038);overflow:hidden}.activityTop{padding:17px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line2)}.activityName{display:flex;gap:12px;align-items:center}.activityIcon{width:42px;height:42px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(47,140,255,.34),rgba(77,215,255,.12));border:1px solid rgba(255,255,255,.10)}.activityIcon svg{width:23px;height:23px;color:#fff}.activity h3{margin:0;font-size:18px}.activity small{display:block;color:var(--muted);margin-top:3px}.deviceList{padding:14px 16px 16px;display:grid;gap:10px}.device{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:11px;padding:10px 11px;border:1px solid var(--line2);border-radius:16px;background:rgba(0,0,0,.10)}.deviceType{width:28px;height:28px;border-radius:10px;display:grid;place-items:center;background:rgba(47,140,255,.12)}.deviceType svg{width:17px;height:17px;color:var(--blue2)}.deviceName{font-weight:780;font-size:14px}.deviceRole{color:var(--muted);font-size:12px;margin-top:2px}.protocol{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:999px;font-size:11px;font-weight:850;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line2)}.protocol.ir{color:#ffd6a4}.protocol.bt{color:#b9d7ff}.protocol.wifi{color:#bff7ff}.footerNote{margin-top:16px;color:var(--muted2);font-size:12px;line-height:1.4}@media(max-width:960px){body{overflow:auto}.app{height:auto;min-height:100%;grid-template-columns:1fr}.sidebar{border-right:0;border-bottom:1px solid var(--line)}.sideStatus{position:relative;left:auto;right:auto;bottom:auto;margin-top:20px}.content{height:auto}.grid{grid-template-columns:1fr}}@media(max-width:560px){.content{padding:16px}.hero,.contents{min-height:auto;padding:20px}.featureGrid{grid-template-columns:1fr}.topbar{display:block}.topPill{margin-top:14px;width:max-content}}
@@ -609,6 +609,19 @@
 .physicalButtonModal.open{display:flex}
 .physicalButtonDialog{max-height:calc(100vh - 40px);overflow:auto;width:min(560px,100%);border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(17,31,52,.98),rgba(7,16,28,.98));box-shadow:0 30px 90px rgba(0,0,0,.55);padding:22px}
 .physicalAssignForm{display:grid;gap:14px;border:1px solid var(--line2);border-radius:22px;background:rgba(255,255,255,.03);padding:18px}
+.deviceRepeatModal{z-index:89}
+.powerMemoryPanel.deviceRepeatPanel{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.physicalTiming{display:grid;gap:10px}
+.physicalTiming[hidden],.repeatTimingRow[hidden],.repeatOffNote[hidden]{display:none}
+.repeatChoice{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:850;line-height:1.35;cursor:pointer}
+.repeatChoice input{flex:0 0 auto;margin:1px 0 0;width:16px;height:16px;accent-color:#2f8cff}
+.repeatTimingRow{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.repeatTimingRow label{min-width:0}
+.settingsGroupBox .repeatTimingRow{padding:0 16px}
+.settingsGroupBox .repeatSettingsNote{padding:6px 16px 16px}
+.repeatTimingRow .textInput{width:100%;box-sizing:border-box}
+.repeatLink{justify-self:start;border:0;background:none;padding:2px 0;color:#6cb6ff;font:inherit;font-size:13px;font-weight:900;text-align:left;cursor:pointer}
+.repeatOffNote{color:#ffc46b}
 .physicalCurrentBinding{border:1px solid rgba(47,140,255,.24);background:rgba(47,140,255,.08);border-radius:16px;padding:12px;color:var(--muted);font-size:13px;font-weight:850;line-height:1.35}
 
 
@@ -4739,6 +4752,7 @@
               <div class="timeClock" id="timeClock">--:--<span></span></div>
             </div>
             <div class="timeStatus" id="timeStatus">Clock settings are read from and saved directly to the remote.</div>
+            <div class="timeStatus err" id="timeZoneHint" hidden>Daylight saving is not set up for this city. Press Search to save it again.</div>
           </div>
 
           <div class="settingsSection">
@@ -4754,6 +4768,24 @@
               <div class="sliderItem settingsGroupSlider"><div class="sliderHead"><span>LCD brightness</span><b id="brightnessVal">72%</b></div><input class="range" id="brightness" type="range" min="5" max="100" value="72"></div>
               <div class="sliderItem settingsGroupSlider"><div class="sliderHead"><span>Sleep timer</span><b id="sleepVal">25 sec</b></div><input class="range" id="sleepTimer" type="range" min="5" max="60" value="25"><div class="settingHint">Time before the LCD screen goes black.</div></div>
               <div class="sliderItem settingsGroupSlider"><div class="sliderHead"><span>Raise to wake sensitivity</span><b id="wakeVal">27deg</b></div><input class="range" id="wakeSensitivity" type="range" min="1" max="100" value="58"></div>
+            </div>
+          </div>
+
+          <div class="settingsSection">
+            <div class="settingsGroupBox">
+              <div class="settingsGroupTitle">Hold to repeat</div>
+              <div class="settingRow">
+                <div>
+                  <div class="settingName">Home Assistant, Homebridge &amp; MQTT</div>
+                  <div class="settingHint">Repeat while held, for buttons that have it turned on. IR, RF and Bluetooth are set on the remote under Settings → Buttons.</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="netRepeatEnabled" checked><span></span></label>
+              </div>
+              <div class="repeatTimingRow">
+                <label><span class="fieldLabel">Delay before repeat (ms)</span><input class="textInput" id="netRepeatDelay" type="number" min="100" max="2000" step="10" value="500"></label>
+                <label><span class="fieldLabel">Repeat every (ms)</span><input class="textInput" id="netRepeatInterval" type="number" min="100" max="2000" step="10" value="300"></label>
+              </div>
+              <div class="settingHint repeatSettingsNote">A device or a single button can use its own timing. A send that takes longer than the interval slows the repeat down.</div>
             </div>
           </div>
 
@@ -5446,6 +5478,17 @@
             <div><div class="settingName">Repeat while held</div><div class="settingHint">Useful for volume, channel and navigation commands.</div></div>
             <label class="switch"><input type="checkbox" id="physicalRepeat"><span></span></label>
           </div>
+          <div class="physicalTiming" id="physicalTimingWrap" hidden>
+            <span class="fieldLabel">Repeat timing</span>
+            <label class="repeatChoice"><input type="radio" name="physicalTimingMode" id="physicalTimingInherit" value="inherit" checked><span id="physicalTimingInheritText">Use system settings</span></label>
+            <label class="repeatChoice"><input type="radio" name="physicalTimingMode" id="physicalTimingCustom" value="custom"><span>Custom for this page</span></label>
+            <div class="repeatTimingRow" id="physicalTimingFields" hidden>
+              <label><span class="fieldLabel">Delay before repeat (ms)</span><input class="textInput" id="physicalTimingDelay" type="number" min="100" max="2000" step="10"></label>
+              <label><span class="fieldLabel">Repeat every (ms)</span><input class="textInput" id="physicalTimingInterval" type="number" min="100" max="2000" step="10"></label>
+            </div>
+            <button class="repeatLink" id="physicalDeviceRepeatLink" type="button">Edit device repeat settings →</button>
+            <div class="settingHint repeatOffNote" id="physicalRepeatOffNote" hidden>Repeat for Home Assistant, Homebridge and MQTT is switched off in Settings, so this button sends once.</div>
+          </div>
           <div class="physicalCurrentBinding" id="physicalCurrentBinding">No command assigned yet.</div>
         </div>
 
@@ -5453,6 +5496,30 @@
           <button class="pageActionBtn danger" id="physicalClearBtn" type="button">Clear assignment</button>
           <button class="pageActionBtn danger" id="physicalCancelBtn" type="button">Cancel</button>
           <button class="pageActionBtn" id="physicalSaveBtn" type="button">Save assignment</button>
+        </div>
+      </div>
+    </div>
+    <div class="physicalButtonModal deviceRepeatModal" id="deviceRepeatModal" aria-hidden="true">
+      <div class="physicalButtonDialog">
+        <div class="learnTop">
+          <div>
+            <div class="sectionTitle">Repeat settings</div>
+            <h2 id="deviceRepeatTitle">Device</h2>
+            <p>Timing for this device's Home Assistant, Homebridge and MQTT buttons that have “Repeat while held” on. A button with its own timing keeps it.</p>
+          </div>
+          <button class="cropCloseBtn" id="deviceRepeatCloseBtn" type="button">×</button>
+        </div>
+        <div class="physicalAssignForm">
+          <label class="repeatChoice"><input type="radio" name="deviceRepeatMode" id="deviceRepeatInherit" value="inherit" checked><span id="deviceRepeatInheritText">Use system settings</span></label>
+          <label class="repeatChoice"><input type="radio" name="deviceRepeatMode" id="deviceRepeatCustom" value="custom"><span>Override for this device</span></label>
+          <div class="repeatTimingRow" id="deviceRepeatFields" hidden>
+            <label><span class="fieldLabel">Delay before repeat (ms)</span><input class="textInput" id="deviceRepeatDelay" type="number" min="100" max="2000" step="10"></label>
+            <label><span class="fieldLabel">Repeat every (ms)</span><input class="textInput" id="deviceRepeatInterval" type="number" min="100" max="2000" step="10"></label>
+          </div>
+        </div>
+        <div class="learnActions">
+          <button class="pageActionBtn danger" id="deviceRepeatCancelBtn" type="button">Cancel</button>
+          <button class="pageActionBtn" id="deviceRepeatSaveBtn" type="button">Save repeat settings</button>
         </div>
       </div>
     </div>
@@ -8790,7 +8857,107 @@
   var pageName="Activities";
   var activeActivityId=null;
   var activeDeviceId=null;
-  var selectedZone="Australia/Sydney";
+  /* TZ-RULES-START - generated by tools/build_tz_rules.py */
+  /* IANA 2026f. One rule, then every zone that uses it. */
+  var TZ_RULE_ZONES={
+    "<+00>0":"Africa/Casablanca Africa/El_Aaiun",
+    "<+00>0<+02>-2,M3.5.0/1,M10.5.0/3":"Antarctica/Troll",
+    "<+01>-1":"Etc/GMT-1",
+    "<+02>-2":"Etc/GMT-2",
+    "<+0330>-3:30":"Asia/Tehran Iran",
+    "<+03>-3":"Antarctica/Syowa Asia/Aden Asia/Amman Asia/Baghdad Asia/Bahrain Asia/Damascus Asia/Istanbul Asia/Kuwait Asia/Qatar Asia/Riyadh Etc/GMT-3 Europe/Istanbul Europe/Minsk Turkey",
+    "<+0430>-4:30":"Asia/Kabul",
+    "<+04>-4":"Asia/Baku Asia/Dubai Asia/Muscat Asia/Tbilisi Asia/Yerevan Etc/GMT-4 Europe/Astrakhan Europe/Samara Europe/Saratov Europe/Ulyanovsk Indian/Mahe Indian/Mauritius Indian/Reunion",
+    "<+0530>-5:30":"Asia/Colombo",
+    "<+0545>-5:45":"Asia/Kathmandu Asia/Katmandu",
+    "<+05>-5":"Antarctica/Mawson Antarctica/Vostok Asia/Almaty Asia/Aqtau Asia/Aqtobe Asia/Ashgabat Asia/Ashkhabad Asia/Atyrau Asia/Dushanbe Asia/Oral Asia/Qostanay Asia/Qyzylorda Asia/Samarkand Asia/Tashkent Asia/Yekaterinburg Etc/GMT-5 Indian/Kerguelen Indian/Maldives",
+    "<+0630>-6:30":"Asia/Rangoon Asia/Yangon Indian/Cocos",
+    "<+06>-6":"Asia/Bishkek Asia/Dacca Asia/Dhaka Asia/Kashgar Asia/Omsk Asia/Thimbu Asia/Thimphu Asia/Urumqi Etc/GMT-6 Indian/Chagos",
+    "<+07>-7":"Antarctica/Davis Asia/Bangkok Asia/Barnaul Asia/Ho_Chi_Minh Asia/Hovd Asia/Krasnoyarsk Asia/Novokuznetsk Asia/Novosibirsk Asia/Phnom_Penh Asia/Saigon Asia/Tomsk Asia/Vientiane Etc/GMT-7 Indian/Christmas",
+    "<+0845>-8:45":"Australia/Eucla",
+    "<+08>-8":"Antarctica/Casey Asia/Brunei Asia/Choibalsan Asia/Irkutsk Asia/Kuala_Lumpur Asia/Kuching Asia/Singapore Asia/Ulaanbaatar Asia/Ulan_Bator Etc/GMT-8 Singapore",
+    "<+09>-9":"Asia/Chita Asia/Dili Asia/Khandyga Asia/Yakutsk Etc/GMT-9 Pacific/Palau",
+    "<+1030>-10:30<+11>-11,M10.1.0,M4.1.0":"Australia/LHI Australia/Lord_Howe",
+    "<+10>-10":"Antarctica/DumontDUrville Asia/Ust-Nera Asia/Vladivostok Etc/GMT-10 Pacific/Chuuk Pacific/Port_Moresby Pacific/Truk Pacific/Yap",
+    "<+11>-11":"Asia/Magadan Asia/Sakhalin Asia/Srednekolymsk Etc/GMT-11 Pacific/Bougainville Pacific/Efate Pacific/Guadalcanal Pacific/Kosrae Pacific/Noumea Pacific/Pohnpei Pacific/Ponape",
+    "<+11>-11<+12>,M10.1.0,M4.1.0/3":"Pacific/Norfolk",
+    "<+1245>-12:45<+1345>,M9.5.0/2:45,M4.1.0/3:45":"NZ-CHAT Pacific/Chatham",
+    "<+12>-12":"Asia/Anadyr Asia/Kamchatka Etc/GMT-12 Kwajalein Pacific/Fiji Pacific/Funafuti Pacific/Kwajalein Pacific/Majuro Pacific/Nauru Pacific/Tarawa Pacific/Wake Pacific/Wallis",
+    "<+13>-13":"Etc/GMT-13 Pacific/Apia Pacific/Enderbury Pacific/Fakaofo Pacific/Kanton Pacific/Tongatapu",
+    "<+14>-14":"Etc/GMT-14 Pacific/Kiritimati",
+    "<-00>0":"Factory",
+    "<-01>1":"Atlantic/Cape_Verde Etc/GMT+1",
+    "<-01>1<+00>,M3.5.0/0,M10.5.0/1":"Atlantic/Azores",
+    "<-02>2":"America/Noronha Atlantic/South_Georgia Brazil/DeNoronha Etc/GMT+2",
+    "<-02>2<-01>,M3.5.0/0,M10.5.0/0":"America/Godthab America/Nuuk America/Scoresbysund",
+    "<-03>3":"America/Araguaina America/Argentina/Buenos_Aires America/Argentina/Catamarca America/Argentina/ComodRivadavia America/Argentina/Cordoba America/Argentina/Jujuy America/Argentina/La_Rioja America/Argentina/Mendoza America/Argentina/Rio_Gallegos America/Argentina/Salta America/Argentina/San_Juan America/Argentina/San_Luis America/Argentina/Tucuman America/Argentina/Ushuaia America/Asuncion America/Bahia America/Belem America/Buenos_Aires America/Catamarca America/Cayenne America/Cordoba America/Coyhaique America/Fortaleza America/Jujuy America/Maceio America/Mendoza America/Montevideo America/Paramaribo America/Punta_Arenas America/Recife America/Rosario America/Santarem America/Sao_Paulo Antarctica/Palmer Antarctica/Rothera Atlantic/Stanley Brazil/East Etc/GMT+3",
+    "<-03>3<-02>,M3.2.0,M11.1.0":"America/Miquelon",
+    "<-04>4":"America/Boa_Vista America/Campo_Grande America/Caracas America/Cuiaba America/Guyana America/La_Paz America/Manaus America/Porto_Velho Brazil/West Etc/GMT+4",
+    "<-04>4<-03>,M9.1.6/24,M4.1.6/24":"America/Santiago Chile/Continental",
+    "<-05>5":"America/Bogota America/Eirunepe America/Guayaquil America/Lima America/Porto_Acre America/Rio_Branco Brazil/Acre Etc/GMT+5",
+    "<-06>6":"Etc/GMT+6 Pacific/Galapagos",
+    "<-06>6<-05>,M9.1.6/22,M4.1.6/22":"Chile/EasterIsland Pacific/Easter",
+    "<-07>7":"Etc/GMT+7",
+    "<-08>8":"Etc/GMT+8 Pacific/Pitcairn",
+    "<-0930>9:30":"Pacific/Marquesas",
+    "<-09>9":"Etc/GMT+9 Pacific/Gambier",
+    "<-10>10":"Etc/GMT+10 Pacific/Rarotonga Pacific/Tahiti",
+    "<-11>11":"Etc/GMT+11 Pacific/Niue",
+    "<-12>12":"Etc/GMT+12",
+    "ACST-9:30":"Australia/Darwin Australia/North",
+    "ACST-9:30ACDT,M10.1.0,M4.1.0/3":"Australia/Adelaide Australia/Broken_Hill Australia/South Australia/Yancowinna",
+    "AEST-10":"Australia/Brisbane Australia/Lindeman Australia/Queensland",
+    "AEST-10AEDT,M10.1.0,M4.1.0/3":"Antarctica/Macquarie Australia/ACT Australia/Canberra Australia/Currie Australia/Hobart Australia/Melbourne Australia/NSW Australia/Sydney Australia/Tasmania Australia/Victoria",
+    "AKST9AKDT,M3.2.0,M11.1.0":"America/Anchorage America/Juneau America/Metlakatla America/Nome America/Sitka America/Yakutat US/Alaska",
+    "AST4":"America/Anguilla America/Antigua America/Aruba America/Barbados America/Blanc-Sablon America/Curacao America/Dominica America/Grenada America/Guadeloupe America/Kralendijk America/Lower_Princes America/Marigot America/Martinique America/Montserrat America/Port_of_Spain America/Puerto_Rico America/Santo_Domingo America/St_Barthelemy America/St_Kitts America/St_Lucia America/St_Thomas America/St_Vincent America/Tortola America/Virgin",
+    "AST4ADT,M3.2.0,M11.1.0":"America/Glace_Bay America/Goose_Bay America/Halifax America/Moncton America/Thule Atlantic/Bermuda Canada/Atlantic",
+    "AWST-8":"Australia/Perth Australia/West",
+    "CAT-2":"Africa/Blantyre Africa/Bujumbura Africa/Gaborone Africa/Harare Africa/Juba Africa/Khartoum Africa/Kigali Africa/Lubumbashi Africa/Lusaka Africa/Maputo Africa/Windhoek",
+    "CET-1":"Africa/Algiers Africa/Tunis",
+    "CET-1CEST,M3.5.0,M10.5.0/3":"Africa/Ceuta Arctic/Longyearbyen Atlantic/Jan_Mayen CET Europe/Amsterdam Europe/Andorra Europe/Belgrade Europe/Berlin Europe/Bratislava Europe/Brussels Europe/Budapest Europe/Busingen Europe/Copenhagen Europe/Gibraltar Europe/Ljubljana Europe/Luxembourg Europe/Madrid Europe/Malta Europe/Monaco Europe/Oslo Europe/Paris Europe/Podgorica Europe/Prague Europe/Rome Europe/San_Marino Europe/Sarajevo Europe/Skopje Europe/Stockholm Europe/Tirane Europe/Vaduz Europe/Vatican Europe/Vienna Europe/Warsaw Europe/Zagreb Europe/Zurich MET Poland",
+    "CST-8":"Asia/Chongqing Asia/Chungking Asia/Harbin Asia/Macao Asia/Macau Asia/Shanghai Asia/Taipei PRC ROC",
+    "CST5CDT,M3.2.0/0,M11.1.0/1":"America/Havana Cuba",
+    "CST6":"America/Bahia_Banderas America/Belize America/Chihuahua America/Costa_Rica America/Edmonton America/El_Salvador America/Guatemala America/Inuvik America/Managua America/Merida America/Mexico_City America/Monterrey America/Regina America/Swift_Current America/Tegucigalpa America/Yellowknife Canada/Mountain Canada/Saskatchewan Mexico/General",
+    "CST6CDT,M3.2.0,M11.1.0":"America/Chicago America/Indiana/Knox America/Indiana/Tell_City America/Knox_IN America/Matamoros America/Menominee America/North_Dakota/Beulah America/North_Dakota/Center America/North_Dakota/New_Salem America/Ojinaga America/Rankin_Inlet America/Resolute CST6CDT US/Central US/Indiana-Starke",
+    "ChST-10":"Pacific/Guam Pacific/Saipan",
+    "EAT-3":"Africa/Addis_Ababa Africa/Asmara Africa/Asmera Africa/Dar_es_Salaam Africa/Djibouti Africa/Kampala Africa/Mogadishu Africa/Nairobi Indian/Antananarivo Indian/Comoro Indian/Mayotte",
+    "EET-2":"Africa/Tripoli Europe/Kaliningrad Libya",
+    "EET-2EEST,M3.4.4/50,M10.4.4/50":"Asia/Gaza Asia/Hebron",
+    "EET-2EEST,M3.5.0/0,M10.5.0/0":"Asia/Beirut",
+    "EET-2EEST,M3.5.0/3,M10.5.0/4":"Asia/Famagusta Asia/Nicosia EET Europe/Athens Europe/Bucharest Europe/Chisinau Europe/Helsinki Europe/Kiev Europe/Kyiv Europe/Mariehamn Europe/Nicosia Europe/Riga Europe/Sofia Europe/Tallinn Europe/Tiraspol Europe/Uzhgorod Europe/Vilnius Europe/Zaporozhye",
+    "EET-2EEST,M4.5.5/0,M10.5.4/24":"Africa/Cairo Egypt",
+    "EST5":"America/Atikokan America/Cancun America/Cayman America/Coral_Harbour America/Jamaica America/Panama America/Rainy_River America/Winnipeg Canada/Central EST Jamaica",
+    "EST5EDT,M3.2.0,M11.1.0":"America/Detroit America/Fort_Wayne America/Grand_Turk America/Indiana/Indianapolis America/Indiana/Marengo America/Indiana/Petersburg America/Indiana/Vevay America/Indiana/Vincennes America/Indiana/Winamac America/Indianapolis America/Iqaluit America/Kentucky/Louisville America/Kentucky/Monticello America/Louisville America/Montreal America/Nassau America/New_York America/Nipigon America/Pangnirtung America/Port-au-Prince America/Thunder_Bay America/Toronto Canada/Eastern EST5EDT US/East-Indiana US/Eastern US/Michigan",
+    "GMT0":"Africa/Abidjan Africa/Accra Africa/Bamako Africa/Banjul Africa/Bissau Africa/Conakry Africa/Dakar Africa/Freetown Africa/Lome Africa/Monrovia Africa/Nouakchott Africa/Ouagadougou Africa/Sao_Tome Africa/Timbuktu America/Danmarkshavn Atlantic/Reykjavik Atlantic/St_Helena Etc/GMT Etc/GMT+0 Etc/GMT-0 Etc/GMT0 Etc/Greenwich GMT GMT+0 GMT-0 GMT0 Greenwich Iceland",
+    "GMT0BST,M3.5.0/1,M10.5.0":"Europe/Belfast Europe/Guernsey Europe/Isle_of_Man Europe/Jersey Europe/London GB GB-Eire",
+    "HKT-8":"Asia/Hong_Kong Hongkong",
+    "HST10":"HST Pacific/Honolulu Pacific/Johnston US/Hawaii",
+    "HST10HDT,M3.2.0,M11.1.0":"America/Adak America/Atka US/Aleutian",
+    "IST-1GMT0,M10.5.0,M3.5.0/1":"Eire Europe/Dublin",
+    "IST-2IDT,M3.4.4/26,M10.5.0":"Asia/Jerusalem Asia/Tel_Aviv Israel",
+    "IST-5:30":"Asia/Calcutta Asia/Kolkata",
+    "JST-9":"Asia/Tokyo Japan",
+    "KST-9":"Asia/Pyongyang Asia/Seoul ROK",
+    "MSK-3":"Europe/Kirov Europe/Moscow Europe/Simferopol Europe/Volgograd W-SU",
+    "MST7":"America/Creston America/Dawson America/Dawson_Creek America/Fort_Nelson America/Hermosillo America/Mazatlan America/Phoenix America/Vancouver America/Whitehorse Canada/Pacific Canada/Yukon MST Mexico/BajaSur US/Arizona",
+    "MST7MDT,M3.2.0,M11.1.0":"America/Boise America/Cambridge_Bay America/Ciudad_Juarez America/Denver America/Shiprock MST7MDT Navajo US/Mountain",
+    "NST3:30NDT,M3.2.0,M11.1.0":"America/St_Johns Canada/Newfoundland",
+    "NZST-12NZDT,M9.5.0,M4.1.0/3":"Antarctica/McMurdo Antarctica/South_Pole NZ Pacific/Auckland",
+    "PKT-5":"Asia/Karachi",
+    "PST-8":"Asia/Manila",
+    "PST8PDT,M3.2.0,M11.1.0":"America/Ensenada America/Los_Angeles America/Santa_Isabel America/Tijuana Mexico/BajaNorte PST8PDT US/Pacific",
+    "SAST-2":"Africa/Johannesburg Africa/Maseru Africa/Mbabane",
+    "SST11":"Pacific/Midway Pacific/Pago_Pago Pacific/Samoa US/Samoa",
+    "UTC0":"Etc/UCT Etc/UTC Etc/Universal Etc/Zulu UCT UTC Universal Zulu",
+    "WAT-1":"Africa/Bangui Africa/Brazzaville Africa/Douala Africa/Kinshasa Africa/Lagos Africa/Libreville Africa/Luanda Africa/Malabo Africa/Ndjamena Africa/Niamey Africa/Porto-Novo",
+    "WET0WEST,M3.5.0/1,M10.5.0":"Atlantic/Canary Atlantic/Faeroe Atlantic/Faroe Atlantic/Madeira Europe/Lisbon Portugal WET",
+    "WIB-7":"Asia/Jakarta Asia/Pontianak",
+    "WIT-9":"Asia/Jayapura",
+    "WITA-8":"Asia/Makassar Asia/Ujung_Pandang"
+  };
+  /* TZ-RULES-END */
+  /* The remote's saved IANA zone. Empty until it reports one or a city is searched. */
+  var selectedZone="";
   var selectedCity="Canberra, Australia";
   var selectedUtcOffsetMinutes=600;
   var remoteWifiConnected=false;
@@ -9800,7 +9967,6 @@
       settingsInSwipeOrder:!settingsInSwipeOrder || !!settingsInSwipeOrder.checked,
       remoteName:(remoteNameInput && remoteNameInput.value.trim()) || "OpenRemote",
       city:selectedCity,
-      timeZone:selectedZone,
       buttonIconSize:Number(buttonIconSizeRange && buttonIconSizeRange.value)||52,
       buttonTextSize:Number(buttonTextSizeRange && buttonTextSizeRange.value)||16,
       activityIconSize:Number(activityIconSizeRange && activityIconSizeRange.value)||52,
@@ -9809,6 +9975,7 @@
       devicePageListLayout:!!(devicePageListLayout && devicePageListLayout.checked),
       activityBoxesEnabled:!activityBoxesEnabled || !!activityBoxesEnabled.checked
     };
+    Object.assign(owned,clockZoneFields());
     Object.keys(owned).forEach(function(key){ merged[key]=owned[key]; });
     /*
       Rebuild the file-backed name map from the devices on screen rather than
@@ -10095,6 +10262,8 @@
         return {
           id:device.id,
           name:device.name,
+          /* undefined is left out of the JSON: the device follows the system. */
+          repeatTiming:readRepeatTiming(device.repeatTiming) || undefined,
           source:device.source || (device.learned ? "Learned" : ""),
           type:device.type || "IR device",
           transport:device.transport || "ir",
@@ -10214,10 +10383,12 @@
         if(cityLabel) cityLabel.textContent=selectedCity;
       }
       if(status.clockUtcOffsetMinutes!==undefined) selectedUtcOffsetMinutes=Number(status.clockUtcOffsetMinutes)||0;
+      if(typeof status.clockTimeZone==="string") selectedZone=status.clockTimeZone;
       if(status.manualClockEpoch){
         window.openRemoteManualClockEpoch=Number(status.manualClockEpoch)||0;
         if(manualClockInput){
-          var manualLocal=new Date((window.openRemoteManualClockEpoch*1000)+(selectedUtcOffsetMinutes*60000));
+          var manualMs=window.openRemoteManualClockEpoch*1000;
+          var manualLocal=new Date(manualMs+(clockOffsetAt(manualMs)*60000));
           manualClockInput.value=manualLocal.toISOString().slice(0,16);
         }
       }
@@ -10227,11 +10398,21 @@
       if(settingsInSwipeOrder && status.settingsInSwipeOrder!==undefined){
         settingsInSwipeOrder.checked=status.settingsInSwipeOrder!==false;
       }
+      var repeatReported=false;
+      ["networkRepeatEnabled","networkRepeatDelayMs","networkRepeatIntervalMs"].forEach(function(key){
+        if(status[key]===undefined) return;
+        remoteReportedSettings[key]=status[key];
+        repeatReported=true;
+      });
+      /* Not while a box is being typed in. */
+      if(repeatReported && !/^netRepeat/.test((document.activeElement||{}).id||"")) renderNetworkRepeatSettings();
       [["brightness",status.brightness],["sleepTimer",status.sleepSeconds],["wakeSensitivity",status.wakeSensitivity]].forEach(function(pair){
         var control=document.getElementById(pair[0]);
         if(control && pair[1]!==undefined){ control.value=pair[1]; control.dispatchEvent(new Event("input",{bubbles:true})); }
       });
     }
+    /* The remote's own state, so shown even while page edits are unsynced. */
+    showTimeZoneHint(status);
     if(statusRemoteName) statusRemoteName.textContent=status.remoteName ||
       ((remoteNameInput && remoteNameInput.value) ? remoteNameInput.value.trim() : "OpenRemote");
     if(statusIp) statusIp.textContent=status.stationIp || status.setupIp || window.location.hostname;
@@ -10471,6 +10652,7 @@
       clockCity:selectedCity,
       clockUtcOffsetMinutes:selectedUtcOffsetMinutes
     };
+    Object.assign(payload,clockZoneFields());
     Object.keys(extra).forEach(function(key){ payload[key]=extra[key]; });
     setStatus("Saving Clock settings...","");
     return remoteFetch("/api/clock",{
@@ -10501,12 +10683,48 @@
     }catch(error){ return selectedUtcOffsetMinutes; }
   }
 
+  /* The POSIX rule, daylight saving dates included, for an IANA zone name. */
+  function tzRuleForZone(zone){
+    var rules=Object.keys(TZ_RULE_ZONES);
+    for(var i=0;i<rules.length;i++){
+      if((" "+TZ_RULE_ZONES[rules[i]]+" ").indexOf(" "+zone+" ")>=0) return rules[i];
+    }
+    return "";
+  }
+
+  /* Sent only when the zone is known, so a save that knows nothing about it
+     leaves the remote's rule alone. */
+  function clockZoneFields(){
+    if(!selectedZone) return {};
+    return {clockTimeZone:selectedZone,clockTzRule:tzRuleForZone(selectedZone)};
+  }
+
+  /* The zone's offset at a given moment; the saved offset if the zone is unknown. */
+  function clockOffsetAt(epochMs){
+    return selectedZone ? timezoneOffsetMinutes(selectedZone,new Date(epochMs))
+      : selectedUtcOffsetMinutes;
+  }
+
+  /* Firmware that keeps a rule reports an empty one for a city saved before it
+     did. The three cities it already handled by name need no action. */
+  function showTimeZoneHint(status){
+    var hint=document.getElementById("timeZoneHint");
+    if(!hint || typeof status.clockTzRule!=="string") return;
+    var builtIn=Number(status.clockUtcOffsetMinutes)===600 &&
+      ["Canberra","Sydney","Melbourne"].indexOf(status.clockCity)>=0;
+    hint.hidden=status.clockTzRule!=="" || builtIn;
+  }
+
   function manualClockEpoch(){
     if(!manualClockInput || !manualClockInput.value) return 0;
     var match=manualClockInput.value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
     if(!match) return 0;
-    return Math.floor((Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),
-      Number(match[4]),Number(match[5]))-selectedUtcOffsetMinutes*60000)/1000);
+    var wall=Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),
+      Number(match[4]),Number(match[5]));
+    /* Twice: the first guess can land on the wrong side of a clock change. */
+    var offset=clockOffsetAt(wall-selectedUtcOffsetMinutes*60000);
+    offset=clockOffsetAt(wall-offset*60000);
+    return Math.floor((wall-offset*60000)/1000);
   }
 
   function wifiSignalText(rssi){
@@ -11580,7 +11798,8 @@
           if(typeof markSyncChanged==="function") markSyncChanged();
         }
         return saveClockSettings().then(function(){
-          setStatus("Internet time set for "+name+" · "+zone,"ok");
+          setStatus("Internet time set for "+name+" · "+zone+
+            (tzRuleForZone(zone) ? "" : " · no automatic daylight saving for this zone"),"ok");
         });
       });
     }).catch(function(){
@@ -14504,6 +14723,7 @@
       }else{
         body.appendChild(makePowerMemoryPanel(dev));
       }
+      if(deviceHasNetworkCommands(dev)) body.appendChild(makeRepeatPanel(dev));
       item.appendChild(body);
       list.appendChild(item);
     });
@@ -16828,6 +17048,265 @@
     },false);
   }
 
+  /*
+    Hold-to-repeat timing for Home Assistant, Homebridge and MQTT buttons.
+    Button (on a page), then device, then system. A level without its own
+    timing stores nothing, so it keeps following the level above. The system
+    values live in remoteReportedSettings, which the sync passes through, so
+    there is one copy of them and a restore carries them.
+  */
+  var NET_REPEAT_MIN=100, NET_REPEAT_MAX=2000;
+  var NET_REPEAT_DEFAULT={delayMs:500,intervalMs:300};
+  var deviceRepeatEditingId=null;
+
+  function repeatClamp(value){
+    return Math.max(NET_REPEAT_MIN,Math.min(NET_REPEAT_MAX,Math.round(value)));
+  }
+
+  /* A stored override, or null when there is none. */
+  function readRepeatTiming(raw){
+    var delay=Number(raw && raw.delayMs), interval=Number(raw && raw.intervalMs);
+    if(!(delay>0 && interval>0)) return null;
+    return {delayMs:repeatClamp(delay),intervalMs:repeatClamp(interval)};
+  }
+
+  function systemRepeatTiming(){
+    var s=remoteReportedSettings || {};
+    var delay=Number(s.networkRepeatDelayMs), interval=Number(s.networkRepeatIntervalMs);
+    return {
+      delayMs:delay>0 ? repeatClamp(delay) : NET_REPEAT_DEFAULT.delayMs,
+      intervalMs:interval>0 ? repeatClamp(interval) : NET_REPEAT_DEFAULT.intervalMs
+    };
+  }
+
+  function systemRepeatEnabled(){
+    return !remoteReportedSettings || remoteReportedSettings.networkRepeatEnabled!==false;
+  }
+
+  function describeRepeatTiming(timing){
+    return timing.delayMs+" ms delay, every "+timing.intervalMs+" ms";
+  }
+
+  function commandRepeatsOverNetwork(command){
+    return !!(command && (command.homeAssistant || command.mqtt || command.homebridge));
+  }
+
+  function deviceHasNetworkCommands(device){
+    return !!(device && Array.isArray(device.commands) && device.commands.some(commandRepeatsOverNetwork));
+  }
+
+  /* The two number boxes of a custom timing, or null if either is unusable. */
+  function typedRepeatTiming(delayId,intervalId){
+    var delay=Number((document.getElementById(delayId)||{}).value);
+    var interval=Number((document.getElementById(intervalId)||{}).value);
+    function usable(v){ return v>=NET_REPEAT_MIN && v<=NET_REPEAT_MAX; }
+    if(!usable(delay) || !usable(interval)) return null;
+    return {delayMs:Math.round(delay),intervalMs:Math.round(interval)};
+  }
+
+  var REPEAT_RANGE_MESSAGE="Enter a delay and a repeat interval from 100 to 2000 ms.";
+
+  function fillRepeatInputs(delayId,intervalId,timing){
+    document.getElementById(delayId).value=timing ? timing.delayMs : "";
+    document.getElementById(intervalId).value=timing ? timing.intervalMs : "";
+  }
+
+  function physicalDialogSelection(){
+    var source=document.getElementById("physicalSourceSelect");
+    var action=document.getElementById("physicalActionSelect");
+    if(!source || !action || source.value.indexOf("device:")!==0) return {device:null,command:null};
+    var devId=source.value.replace("device:","");
+    var dev=addedDevices.find(function(d){ return d.id===devId; }) || null;
+    var cmd=dev && (dev.commands || []).find(function(c){ return c.id===action.value; });
+    return {device:dev,command:cmd || null};
+  }
+
+  function renderPhysicalTiming(){
+    var wrap=document.getElementById("physicalTimingWrap");
+    if(!wrap) return;
+    var picked=physicalDialogSelection();
+    var network=commandRepeatsOverNetwork(picked.command);
+    var repeatOn=!!document.getElementById("physicalRepeat").checked;
+    var hint=document.querySelector("#physicalRepeatWrap .settingHint");
+    if(hint){
+      hint.textContent=network
+        ? "Send again and again while the button is held. Useful for volume, channel and navigation."
+        : picked.command
+          ? "IR, RF and Bluetooth buttons repeat as set on the remote under Settings → Buttons."
+          : "Useful for volume, channel and navigation commands.";
+    }
+    wrap.hidden=!(network && repeatOn);
+    if(wrap.hidden) return;
+    var own=deviceRepeatTiming(picked.device);
+    document.getElementById("physicalTimingInheritText").textContent=
+      (own ? "Use device settings (" : "Use system settings (")+
+      describeRepeatTiming(own || systemRepeatTiming())+")";
+    var custom=document.getElementById("physicalTimingCustom").checked;
+    document.getElementById("physicalTimingFields").hidden=!custom;
+    document.getElementById("physicalDeviceRepeatLink").textContent=
+      "Edit "+picked.device.name+" repeat settings →";
+    document.getElementById("physicalRepeatOffNote").hidden=systemRepeatEnabled();
+  }
+
+  function deviceRepeatTiming(device){
+    return readRepeatTiming(device && device.repeatTiming);
+  }
+
+  /* Custom starts from whatever the button is inheriting at that moment. */
+  function startPhysicalCustomTiming(){
+    var picked=physicalDialogSelection();
+    if(document.getElementById("physicalTimingCustom").checked &&
+       !document.getElementById("physicalTimingDelay").value &&
+       !document.getElementById("physicalTimingInterval").value){
+      fillRepeatInputs("physicalTimingDelay","physicalTimingInterval",
+        deviceRepeatTiming(picked.device) || systemRepeatTiming());
+    }
+    renderPhysicalTiming();
+  }
+
+  /* The device card's own line for its repeat timing, under Power memory. */
+  function makeRepeatPanel(device){
+    var own=deviceRepeatTiming(device);
+    var panel=document.createElement("div");
+    panel.className="powerMemoryPanel deviceRepeatPanel";
+    var text=document.createElement("div");
+    var title=document.createElement("div");
+    title.className="powerMemoryTitle";
+    title.textContent="Hold to repeat";
+    var summary=document.createElement("div");
+    summary.className="settingHint";
+    summary.textContent=own
+      ? "This device: "+describeRepeatTiming(own)+"."
+      : "Using system settings.";
+    text.appendChild(title);
+    text.appendChild(summary);
+    var button=document.createElement("button");
+    button.className="deviceSmallBtn";
+    button.type="button";
+    button.textContent="Repeat settings";
+    button.addEventListener("click",function(){ openDeviceRepeatModal(device.id); },false);
+    panel.appendChild(text);
+    panel.appendChild(button);
+    return panel;
+  }
+
+  function openDeviceRepeatModal(deviceId){
+    var dev=addedDevices.find(function(d){ return d.id===deviceId; });
+    var modal=document.getElementById("deviceRepeatModal");
+    if(!dev || !modal) return;
+    deviceRepeatEditingId=dev.id;
+    var own=deviceRepeatTiming(dev);
+    document.getElementById("deviceRepeatTitle").textContent=dev.name;
+    document.getElementById("deviceRepeatInheritText").textContent=
+      "Use system settings ("+describeRepeatTiming(systemRepeatTiming())+")";
+    document.getElementById(own ? "deviceRepeatCustom" : "deviceRepeatInherit").checked=true;
+    fillRepeatInputs("deviceRepeatDelay","deviceRepeatInterval",own);
+    document.getElementById("deviceRepeatFields").hidden=!own;
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden","false");
+  }
+
+  function closeDeviceRepeatModal(){
+    var modal=document.getElementById("deviceRepeatModal");
+    if(modal){
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden","true");
+    }
+    deviceRepeatEditingId=null;
+  }
+
+  function saveDeviceRepeatSettings(){
+    var dev=addedDevices.find(function(d){ return d.id===deviceRepeatEditingId; });
+    if(!dev){ closeDeviceRepeatModal(); return; }
+    var timing=null;
+    if(document.getElementById("deviceRepeatCustom").checked){
+      timing=typedRepeatTiming("deviceRepeatDelay","deviceRepeatInterval");
+      if(!timing){ alert(REPEAT_RANGE_MESSAGE); return; }
+    }
+    if(JSON.stringify(timing)!==JSON.stringify(deviceRepeatTiming(dev))){
+      if(timing) dev.repeatTiming=timing;
+      else delete dev.repeatTiming;
+      markSyncChanged();
+    }
+    closeDeviceRepeatModal();
+    renderAddedDevices();
+    /* The button dialog may be open underneath, with unsaved choices. */
+    if(activePhysicalButton) renderPhysicalTiming();
+  }
+
+  function renderNetworkRepeatSettings(){
+    var enabled=document.getElementById("netRepeatEnabled");
+    if(!enabled) return;
+    var timing=systemRepeatTiming();
+    enabled.checked=systemRepeatEnabled();
+    document.getElementById("netRepeatDelay").value=timing.delayMs;
+    document.getElementById("netRepeatInterval").value=timing.intervalMs;
+  }
+
+  function wireNetworkRepeat(){
+    var enabled=document.getElementById("netRepeatEnabled");
+    if(enabled) enabled.addEventListener("change",function(){
+      remoteReportedSettings.networkRepeatEnabled=!!enabled.checked;
+      markSyncChanged();
+    },false);
+    [["netRepeatDelay","networkRepeatDelayMs"],["netRepeatInterval","networkRepeatIntervalMs"]].forEach(function(pair){
+      var input=document.getElementById(pair[0]);
+      if(!input) return;
+      /* Stored as typed once it is in range, so a Sync pressed straight from
+         the box carries it; tidied when the box is left. */
+      input.addEventListener("input",function(){
+        var value=Number(input.value);
+        if(value>=NET_REPEAT_MIN && value<=NET_REPEAT_MAX){
+          remoteReportedSettings[pair[1]]=Math.round(value);
+          markSyncChanged();
+        }
+      },false);
+      input.addEventListener("change",function(){
+        var value=Number(input.value);
+        if(input.value!=="" && isFinite(value)){
+          remoteReportedSettings[pair[1]]=repeatClamp(value);
+          markSyncChanged();
+        }
+        renderNetworkRepeatSettings();
+      },false);
+    });
+
+    var repeat=document.getElementById("physicalRepeat");
+    if(repeat) repeat.addEventListener("change",renderPhysicalTiming,false);
+    var action=document.getElementById("physicalActionSelect");
+    if(action) action.addEventListener("change",renderPhysicalTiming,false);
+    ["physicalTimingInherit","physicalTimingCustom"].forEach(function(id){
+      var radio=document.getElementById(id);
+      if(radio) radio.addEventListener("change",startPhysicalCustomTiming,false);
+    });
+    var link=document.getElementById("physicalDeviceRepeatLink");
+    if(link) link.addEventListener("click",function(){
+      var picked=physicalDialogSelection();
+      if(picked.device) openDeviceRepeatModal(picked.device.id);
+    },false);
+
+    ["deviceRepeatInherit","deviceRepeatCustom"].forEach(function(id){
+      var radio=document.getElementById(id);
+      if(radio) radio.addEventListener("change",function(){
+        var custom=document.getElementById("deviceRepeatCustom").checked;
+        if(custom && !document.getElementById("deviceRepeatDelay").value &&
+           !document.getElementById("deviceRepeatInterval").value){
+          fillRepeatInputs("deviceRepeatDelay","deviceRepeatInterval",systemRepeatTiming());
+        }
+        document.getElementById("deviceRepeatFields").hidden=!custom;
+      },false);
+    });
+    var save=document.getElementById("deviceRepeatSaveBtn");
+    if(save) save.addEventListener("click",saveDeviceRepeatSettings,false);
+    ["deviceRepeatCancelBtn","deviceRepeatCloseBtn"].forEach(function(id){
+      var button=document.getElementById(id);
+      if(button) button.addEventListener("click",closeDeviceRepeatModal,false);
+    });
+    var modal=document.getElementById("deviceRepeatModal");
+    if(modal) modal.addEventListener("click",function(e){ if(e.target===modal) closeDeviceRepeatModal(); },false);
+    renderNetworkRepeatSettings();
+  }
+
   function openPhysicalButtonModal(buttonName){
     var page=currentPage();
     if(page.pageType==="activities" || page.pageType==="settings"){
@@ -16866,6 +17345,13 @@
     if(current) current.textContent=existing ? "Currently assigned to: "+existing.label : "No command assigned yet.";
     var repeatToggle=document.getElementById("physicalRepeat");
     if(repeatToggle) repeatToggle.checked=!!(existing && existing.repeat);
+    var ownTiming=readRepeatTiming(existing && existing.repeatTiming);
+    var timingRadio=document.getElementById(ownTiming ? "physicalTimingCustom" : "physicalTimingInherit");
+    if(timingRadio){
+      timingRadio.checked=true;
+      fillRepeatInputs("physicalTimingDelay","physicalTimingInterval",ownTiming);
+      renderPhysicalTiming();
+    }
     var modal=document.getElementById("physicalButtonModal");
     if(modal){
       modal.classList.add("open");
@@ -16904,6 +17390,12 @@
       var cmd=dev && dev.commands.find(function(c){ return c.id===action.value; });
       if(!dev || !cmd){ alert("Choose a device command first."); return; }
       binding={type:"command",deviceId:dev.id,commandId:cmd.id,label:dev.name+" · "+cmd.name,repeat:!!(repeatToggle && repeatToggle.checked)};
+      var customRadio=document.getElementById("physicalTimingCustom");
+      if(commandRepeatsOverNetwork(cmd) && customRadio && customRadio.checked){
+        var timing=typedRepeatTiming("physicalTimingDelay","physicalTimingInterval");
+        if(timing) binding.repeatTiming=timing;
+        else if(binding.repeat){ alert(REPEAT_RANGE_MESSAGE); return; }
+      }
     }
     getCurrentPhysicalBindings()[activePhysicalButton]=binding;
     closePhysicalButtonModal();
@@ -16928,7 +17420,10 @@
     },false);
   });
   var physicalSourceSelect=document.getElementById("physicalSourceSelect");
-  if(physicalSourceSelect) physicalSourceSelect.addEventListener("change",fillPhysicalActions,false);
+  if(physicalSourceSelect) physicalSourceSelect.addEventListener("change",function(){
+    fillPhysicalActions();
+    renderPhysicalTiming();
+  },false);
   var physicalButtonCloseBtn=document.getElementById("physicalButtonCloseBtn");
   var physicalCancelBtn=document.getElementById("physicalCancelBtn");
   var physicalSaveBtn=document.getElementById("physicalSaveBtn");
@@ -16940,6 +17435,7 @@
   var physicalButtonModal=document.getElementById("physicalButtonModal");
   if(physicalButtonModal) physicalButtonModal.addEventListener("click",function(e){ if(e.target===physicalButtonModal) closePhysicalButtonModal(); },false);
   renderPhysicalButtonStates();
+  wireNetworkRepeat();
 
   var hasUnsyncedChanges=false;
   var pillTransfer={active:false,loaded:0,total:0,label:""};
@@ -18021,6 +18517,7 @@
     if(el.closest && el.closest(".screenNavControls")) return false;
     if(el.closest && (el.closest(".syncPill") || el.closest(".statusSyncPill") || el.closest("#syncStatusPill"))) return false;
     if(el.closest && el.closest(".cropCloseBtn")) return false;
+    if(el.closest && el.closest("#deviceRepeatModal")) return false;
     if(el.id==="physicalCancelBtn" || el.id==="physicalButtonCloseBtn" || el.id==="canvasItemCancelBtn" || el.id==="learnCloseBtn" || el.id==="cropCancelBtn") return false;
     return !!(el.closest(".page") || el.closest(".canvasItemModal") || el.closest(".learnModal") || el.closest(".physicalButtonModal") || el.closest(".cropModal"));
   }
@@ -21497,6 +21994,10 @@
     if(listLayout) listLayout.checked=false;
     var swipeSettings=document.getElementById("settingsInSwipeOrder");
     if(swipeSettings) swipeSettings.checked=true;
+    ["networkRepeatEnabled","networkRepeatDelayMs","networkRepeatIntervalMs"].forEach(function(key){
+      delete remoteReportedSettings[key];
+    });
+    renderNetworkRepeatSettings();
     if(buttonIcon) buttonIcon.value="52";
     if(buttonText) buttonText.value="19";
     if(activityBoxes) activityBoxes.checked=true;
@@ -23361,6 +23862,7 @@
            only feeds this page's controls and must not become the only record
            of what the remote actually has. */
         remoteReportedSettings=JSON.parse(JSON.stringify(data.settings));
+        renderNetworkRepeatSettings();
         applyRemoteStatus({
           wifiEnabled:data.settings.wifiEnabled,
           bluetoothEnabled:data.settings.bluetoothEnabled,
@@ -23370,6 +23872,8 @@
           clockUseInternetTime:data.settings.clockUseInternetTime,
           clockCity:data.settings.clockCity,
           clockUtcOffsetMinutes:data.settings.clockUtcOffsetMinutes,
+          clockTzRule:data.settings.clockTzRule,
+          clockTimeZone:data.settings.clockTimeZone,
           manualClockEpoch:data.settings.manualClockEpoch,
           brightness:data.settings.brightness,
           sleepSeconds:data.settings.sleepSeconds,

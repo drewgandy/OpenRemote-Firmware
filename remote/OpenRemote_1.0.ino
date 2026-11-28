@@ -1,6 +1,15 @@
 /*
   OpenRemote firmware change log (newest first)
 
+  6.12.2 - 2026-11-28  (the ".2" marks this fork's build of 6.12)
+    - Home Assistant, Homebridge and MQTT buttons repeat while held, when
+      the button has "Repeat while held" on. Before, the setting was ignored
+      for them. Timing is set for the system (Settings > Buttons or
+      WebConfig), and may be overridden for a device and again for a button
+      on a page (WebConfig). Delay 500 ms and interval 300 ms are starting
+      values; each send is timed in the log. A hold stops at 15 seconds, on
+      a failed send, or when Settings opens.
+
   6.12 - 2026-11-17
     - Device pages show exactly the screen designer's layout. A button
       deleted in the designer stayed on the remote after a sync, at its old
@@ -7728,7 +7737,7 @@
 // reads this marker out of the .bin, which is why a freshly built
 // OpenRemote_2.77.bin still displayed "Firmware 2.57". Deriving both from one
 // macro makes that drift impossible.
-#define OPENREMOTE_VERSION_STRING "6.12"
+#define OPENREMOTE_VERSION_STRING "6.12.2"
 static constexpr float OPENREMOTE_VERSION = 2.84f;
 static constexpr char OPENREMOTE_VERSION_TEXT[] = OPENREMOTE_VERSION_STRING;
 static constexpr char OPENREMOTE_FIRMWARE_MARKER[] =
@@ -7847,6 +7856,7 @@ void stopIrReceiver() {
 #endif
 #include "atvv_test_audio.h"
 #include "debug_log.h"
+#include "button_repeat.h"
 // From here on, everything printed to Serial is also kept in the debug log.
 // The USB Studio protocol is given the UART itself, so transfers stay out.
 static HardwareSerial &usbSerialRaw = Serial;
@@ -8938,6 +8948,7 @@ struct PhysicalBinding {
   uint8_t deviceIndex;
   uint8_t commandIndex;
   bool repeat;
+  RepeatTiming repeatTiming;   // Network commands only; zeros use the device's.
 };
 
 struct ActivityStep {
@@ -8965,6 +8976,7 @@ struct Device {
   char themePath[72];
   DeviceCommand commands[MAX_DEVICE_COMMANDS];
   PhysicalBinding physicalBindings[PHYSICAL_BUTTON_COUNT];
+  RepeatTiming repeatTiming;   // Network commands only; zeros use the system's.
   DeviceWidget widgets[MAX_DEVICE_WIDGETS];
   uint8_t widgetCount;
   uint8_t commandCount;
@@ -9255,6 +9267,19 @@ uint8_t heldVoiceSearchPhysicalKey = 0;
 unsigned long nextIrRepeatMs = 0;
 uint16_t heldRepeatIntervalMs = IR_REPEAT_INTERVAL_MS;
 bool heldRepeatFromTouch = false;
+// The state of a network repeat. The key is remembered because the page, and
+// with it what that key is bound to, can change while it is held.
+bool heldRepeatNetwork = false;
+bool heldRepeatViaDock = false;
+uint8_t heldRepeatPhysicalKey = 0;
+// The newest physical press and whether that key is still down. A send waiting
+// for Wi-Fi keeps reading the keypad, so a release can be handled before the
+// send returns and the repeat would otherwise start with nothing to stop it.
+uint32_t physicalPressCount = 0;
+uint8_t physicalPressKey = 0;
+bool physicalPressDown = false;
+uint32_t heldRepeatStartedMs = 0;
+uint16_t heldRepeatSends = 0;
 bool heldVoiceSearchFromTouch = false;
 bool tca8418Ready = false;
 bool activitySequenceActive = false;
@@ -9446,6 +9471,10 @@ bool raiseToWake = true;
 bool irRepeatEnabled = true;
 bool chromecastRepeatEnabled = true;
 bool rfRepeatEnabled = true;
+// Hold-to-repeat for Home Assistant, Homebridge and MQTT buttons.
+bool networkRepeatEnabled = true;
+uint16_t networkRepeatDelayMs = NET_REPEAT_DELAY_DEFAULT_MS;
+uint16_t networkRepeatIntervalMs = NET_REPEAT_INTERVAL_DEFAULT_MS;
 uint16_t physicalRepeatDelayMs = 400;
 uint8_t physicalRepeatRateHz = 9;
 uint8_t buttonBacklightBrightness = 100;
@@ -9486,6 +9515,11 @@ uint64_t manualClockEpoch = 0;
 RTC_DATA_ATTR bool rtcWallClockTrusted = false;
 bool wallClockTrusted = false;
 int16_t clockUtcOffsetMinutes = 600;
+// The city's POSIX TZ rule, with its daylight saving dates, and the IANA zone
+// it came from. Both empty for a city saved before they existed, which then
+// keeps the fixed offset above. See setClockZone().
+String clockTzRule;
+String clockTimeZoneName;
 char irdbBuildDate[28] = "Not installed";
 uint32_t irdbDeviceCount = 0;
 String clockCityName = "Canberra";
@@ -10029,6 +10063,9 @@ struct WebClockRequest {
   uint64_t manualEpoch = 0;
   int16_t utcOffsetMinutes = 600;
   char city[64] = {};
+  bool hasTzRule = false;
+  char tzRule[48] = {};
+  char timeZone[48] = {};
 };
 
 portMUX_TYPE webControlMux = portMUX_INITIALIZER_UNLOCKED;
@@ -11037,7 +11074,7 @@ lv_obj_t *batteryLearningResetConfirmBox = nullptr;
 // 0=Year, 1=Month, 2=Day, 3=Hour(1-12 or 00-23), 4=AM/PM, 5=Minute.
 lv_obj_t *clockRollers[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 lv_obj_t *displayValueLabels[7] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
-lv_obj_t *buttonValueLabels[3] = {nullptr, nullptr, nullptr};
+lv_obj_t *buttonValueLabels[5] = {};
 lv_obj_t *debugRowDropdowns[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
 int16_t debugRowDropdownMinimums[5] = {0, 0, 0, 0, 0};
 lv_obj_t *batteryMetricNameLabels[8] = {};
@@ -11504,6 +11541,8 @@ uint16_t countSavedIrDeviceFiles();
 uint8_t *readSdFileToPsramBuffer(File &file, size_t &outSize);
 bool i2cDevicePresent(uint8_t address);
 bool transmitIrCommand(const DeviceCommand &command);
+bool networkCommandUsesDock(const DeviceCommand &command);
+bool homebridgeShouldUseDock();
 bool sendBleHidState(const DeviceCommand &command, bool pressed);
 void flashCommandFeedback();
 // Defined with the rest of the widget drawing, far below renderActivitiesPage.
@@ -11909,9 +11948,31 @@ void endBleHidKeyHold(const DeviceCommand *command = nullptr) {
   Serial.printf("Bluetooth key hold: %s released\n", released->label);
 }
 
-void beginHeldIrCommand(DeviceCommand *command, bool repeat, bool fromTouch = false) {
+bool isNetworkCommand(const DeviceCommand &command) {
+  return command.kind == DeviceCommand::HOMEASSISTANT ||
+         command.kind == DeviceCommand::HOMEBRIDGE ||
+         command.kind == DeviceCommand::MQTT;
+}
+
+// Stops the repeat alone, leaving a Bluetooth or voice hold as it is.
+void stopHeldRepeat(const char *reason) {
+  if (heldRepeatCommand && heldRepeatNetwork) {
+    Serial.printf("Network repeat: %s after %u sends, %lu ms\n", reason,
+                  heldRepeatSends,
+                  (unsigned long)(millis() - heldRepeatStartedMs));
+  }
   heldRepeatCommand = nullptr;
   heldRepeatFromTouch = false;
+  heldRepeatNetwork = false;
+  heldRepeatPhysicalKey = 0;
+}
+
+// `repeat` and `buttonTiming` are the binding's "Repeat while held" and its
+// own timing. A physical hold of an IR, RF or Bluetooth command ignores both
+// and follows that transport's setting.
+void beginHeldIrCommand(DeviceCommand *command, bool repeat, bool fromTouch = false,
+                        RepeatTiming buttonTiming = RepeatTiming{0, 0}) {
+  stopHeldRepeat("replaced by another press");
   if (!command) return;
   if (heldBleHidCommand && heldBleHidCommand != command) {
     endBleHidKeyHold();
@@ -11932,7 +11993,23 @@ void beginHeldIrCommand(DeviceCommand *command, bool repeat, bool fromTouch = fa
     lastWakeMs = millis();
     return;
   }
+  bool networkHold = !fromTouch && isNetworkCommand(*command);
+  uint32_t pressCount = physicalPressCount;
+  uint32_t sendStartedMs = millis();
   RuntimeCommandResult result = transmitRuntimeCommand(command);
+  uint32_t sendFinishedMs = millis();
+  // False if the key was let go, or another was pressed, during the send.
+  bool stillHeld = physicalPressDown && physicalPressCount == pressCount;
+  if (networkHold) {
+    Serial.printf("Network button: %s %s in %lu ms (%s)\n", command->label,
+                  result == RUNTIME_COMMAND_SENT ? "sent"
+                    : result == RUNTIME_COMMAND_SKIPPED ? "skipped" : "failed",
+                  (unsigned long)(sendFinishedMs - sendStartedMs),
+                  networkCommandUsesDock(*command) ? "via dock" : "direct");
+    if (!stillHeld && repeat && networkRepeatEnabled) {
+      Serial.println("Network repeat: not started, released during the send");
+    }
+  }
   uint8_t deviceIndex = 0;
   uint8_t commandIndex = 0;
   bool trackedPower = locateRuntimeCommand(command, deviceIndex, commandIndex) &&
@@ -11945,6 +12022,7 @@ void beginHeldIrCommand(DeviceCommand *command, bool repeat, bool fromTouch = fa
     shouldRepeat = chromecastCommand ? chromecastRepeatEnabled
                  : rfCommand ? rfRepeatEnabled
                  : irCommand ? irRepeatEnabled
+                 : networkHold ? (repeat && networkRepeatEnabled && stillHeld)
                  : false;
   }
   if (result == RUNTIME_COMMAND_SENT && shouldRepeat && !trackedPower) {
@@ -11970,6 +12048,28 @@ void beginHeldIrCommand(DeviceCommand *command, bool repeat, bool fromTouch = fa
     }
     nextIrRepeatMs = millis() +
       (fromTouch ? IR_REPEAT_DELAY_MS : physicalRepeatDelayMs);
+    if (networkHold) {
+      // Button, then the device the command runs from, then the system.
+      RepeatTiming systemTiming = {networkRepeatDelayMs, networkRepeatIntervalMs};
+      RepeatTiming deviceTiming = {0, 0};
+      if (locateRuntimeCommand(command, deviceIndex, commandIndex)) {
+        deviceTiming = devices[deviceIndex].repeatTiming;
+      }
+      RepeatTiming timing =
+        resolveRepeatTiming(systemTiming, deviceTiming, buttonTiming);
+      heldRepeatNetwork = true;
+      heldRepeatPhysicalKey = physicalPressKey;
+      heldRepeatViaDock = networkCommandUsesDock(*command);
+      heldRepeatIntervalMs = timing.intervalMs;
+      heldRepeatStartedMs = sendStartedMs;
+      heldRepeatSends = 1;
+      // The delay counts from the press, not from when the server answered.
+      nextIrRepeatMs = nextRepeatDueMs(sendStartedMs, sendFinishedMs, timing.delayMs);
+      Serial.printf("Network repeat: armed, %u ms delay, every %u ms (%s)\n",
+                    timing.delayMs, timing.intervalMs,
+                    repeatTimingSet(buttonTiming) ? "button"
+                      : repeatTimingSet(deviceTiming) ? "device" : "system");
+    }
   }
   lastWakeMs = millis();
 }
@@ -11982,9 +12082,45 @@ void endHeldIrCommand(DeviceCommand *command = nullptr) {
     endVoiceSearchHold(command);
   }
   if (!command || heldRepeatCommand == command) {
-    heldRepeatCommand = nullptr;
-    heldRepeatFromTouch = false;
+    stopHeldRepeat("released");
   }
+}
+
+// A network send blocks until the server (or the dock) answers, so this reads
+// the clock itself: the loop's `now` can be older than the press.
+void serviceNetworkRepeat() {
+  uint32_t started = millis();
+  lastWakeMs = started;
+  if (physicalSettingsPageActive()) {
+    stopHeldRepeat("stopped for Settings");
+    return;
+  }
+  if ((uint32_t)(started - heldRepeatStartedMs) >= NET_REPEAT_MAX_HOLD_MS) {
+    stopHeldRepeat("stopped at the time limit");
+    return;
+  }
+  if ((int32_t)(started - nextIrRepeatMs) < 0) return;
+  DeviceCommand *command = heldRepeatCommand;
+  uint32_t pressCount = physicalPressCount;
+  // Take any release that is already waiting before sending again.
+  serviceKeypad(started);
+  if (heldRepeatCommand != command || physicalPressCount != pressCount) return;
+  started = millis();
+  RuntimeCommandResult result = transmitRuntimeCommand(command);
+  uint32_t finished = millis();
+  Serial.printf("Network repeat: %s %s in %lu ms\n", command->label,
+                result == RUNTIME_COMMAND_SENT ? "sent" : "failed",
+                (unsigned long)(finished - started));
+  // Released or replaced while the send waited: that has been dealt with.
+  if (heldRepeatCommand != command || physicalPressCount != pressCount) return;
+  if (result != RUNTIME_COMMAND_SENT) {
+    // Each failure can block for seconds; one is enough.
+    stopHeldRepeat("stopped on a failed send");
+    return;
+  }
+  heldRepeatSends++;
+  nextIrRepeatMs = nextRepeatDueMs(started, finished, heldRepeatIntervalMs);
+  lastWakeMs = finished;
 }
 
 void serviceHeldIrRepeat(unsigned long now) {
@@ -11995,6 +12131,10 @@ void serviceHeldIrRepeat(unsigned long now) {
   }
   if (heldRepeatCommand && heldRepeatFromTouch && !lvTouchDown) {
     endHeldIrCommand();
+    return;
+  }
+  if (heldRepeatCommand && heldRepeatNetwork) {
+    serviceNetworkRepeat();
     return;
   }
   if (!heldRepeatCommand || (int32_t)(now - nextIrRepeatMs) < 0) return;
@@ -12093,7 +12233,10 @@ void serviceKeypad(unsigned long now) {
   bool pollPhysicalVoice = heldVoiceSearchCommand &&
                            !heldVoiceSearchFromTouch &&
                            heldVoiceSearchPhysicalKey;
-  if (digitalRead(PIN_TCA_INT) != LOW && !pollPhysicalVoice) return;
+  // While a network button is held, look for its release before every send
+  // rather than trusting the interrupt line to have caught it.
+  bool pollNetworkRepeat = heldRepeatCommand && heldRepeatNetwork;
+  if (digitalRead(PIN_TCA_INT) != LOW && !pollPhysicalVoice && !pollNetworkRepeat) return;
   uint8_t eventCount = 0;
   if (!tcaReadRegister(0x03, eventCount)) return;
   eventCount &= 0x0F;
@@ -12209,6 +12352,14 @@ void serviceKeypad(unsigned long now) {
       }
     }
 
+    if (pressed) {
+      physicalPressCount++;
+      physicalPressKey = key;
+      physicalPressDown = true;
+    } else if (key == physicalPressKey) {
+      physicalPressDown = false;
+    }
+
     PhysicalBinding *binding = nullptr;
     if (activeDevice >= 0 && activeDevice < DEVICE_COUNT) {
       binding = &devices[activeDevice].physicalBindings[buttonIndex];
@@ -12240,7 +12391,8 @@ void serviceKeypad(unsigned long now) {
                         heldVoiceSearchPhysicalKey, key);
           endVoiceSearchHold();
         }
-        beginHeldIrCommand(command, false);
+        beginHeldIrCommand(command, command && binding->repeat, false,
+                           command ? binding->repeatTiming : RepeatTiming{0, 0});
         if (heldVoiceSearchCommand == command && !heldVoiceSearchFromTouch) {
           heldVoiceSearchPhysicalKey = key;
           physicalVoiceOverlayShowAfterMs = now + 180UL;
@@ -12248,6 +12400,9 @@ void serviceKeypad(unsigned long now) {
         }
       }
     } else {
+      if (heldRepeatNetwork && heldRepeatPhysicalKey == key) {
+        stopHeldRepeat("released");
+      }
       if (heldVoiceSearchCommand && !heldVoiceSearchFromTouch &&
           heldVoiceSearchPhysicalKey == key) {
         Serial.printf("Voice Search: physical key %u released\n", key);
@@ -14036,6 +14191,13 @@ void loadSettings() {
   physicalRepeatRateHz = constrain(
     (int)preferences.getUChar("btnRate", 9),
     (int)BUTTON_REPEAT_RATE_MIN_HZ, (int)BUTTON_REPEAT_RATE_MAX_HZ);
+  networkRepeatEnabled = preferences.getBool("netRpt", true);
+  networkRepeatDelayMs = clampRepeatMs(
+    preferences.getUShort("netDelay", NET_REPEAT_DELAY_DEFAULT_MS),
+    NET_REPEAT_DELAY_MIN_MS, NET_REPEAT_DELAY_MAX_MS);
+  networkRepeatIntervalMs = clampRepeatMs(
+    preferences.getUShort("netIntvl", NET_REPEAT_INTERVAL_DEFAULT_MS),
+    NET_REPEAT_INTERVAL_MIN_MS, NET_REPEAT_INTERVAL_MAX_MS);
   buttonBacklightBrightness = (uint8_t)constrain(
     (int)preferences.getUChar("btnLight", 100), 0, 100);
   faceDownSleepEnabled = preferences.getBool("faceSleep", true);
@@ -14061,6 +14223,8 @@ void loadSettings() {
   clockCityName = preferences.getString("city", "Canberra");
   clockUtcOffsetMinutes = constrain(
     (int)preferences.getShort("utcOffset", 600), -12 * 60, 14 * 60);
+  clockTzRule = preferences.getString("tzRule", "");
+  clockTimeZoneName = preferences.getString("tzName", "");
   selectedWifiSsid = preferences.getString("ssid", "");
   String legacyWifiPassword = preferences.getString("pass", "");
   wifiProfileCount = min((uint8_t)preferences.getUChar("wifiCnt", 0),
@@ -14210,6 +14374,9 @@ void saveSettings() {
   preferences.putBool("rfRpt", rfRepeatEnabled);
   preferences.putUShort("btnDelay", physicalRepeatDelayMs);
   preferences.putUChar("btnRate", physicalRepeatRateHz);
+  preferences.putBool("netRpt", networkRepeatEnabled);
+  preferences.putUShort("netDelay", networkRepeatDelayMs);
+  preferences.putUShort("netIntvl", networkRepeatIntervalMs);
   preferences.putUChar("btnLight", buttonBacklightBrightness);
   preferences.putBool("faceSleep", faceDownSleepEnabled);
   preferences.putBool("setSwipe", settingsInSwipeOrder);
@@ -14230,6 +14397,8 @@ void saveSettings() {
   preferences.putULong64("manualTs", manualClockEpoch);
   preferences.putString("city", clockCityName);
   preferences.putShort("utcOffset", clockUtcOffsetMinutes);
+  preferences.putString("tzRule", clockTzRule);
+  preferences.putString("tzName", clockTimeZoneName);
   preferences.putString("remoteName", remoteName);
   // Written here as well as from their own dropdowns. applySettingsJson()
   // restores these from runtime.json and is followed by a saveSettings() call;
@@ -14314,7 +14483,46 @@ bool ensureStationConnected(uint32_t timeoutMs = 15000UL) {
   return WiFi.status() == WL_CONNECTED;
 }
 
+// A POSIX TZ rule that fits the dock packet and uses only the characters one can.
+bool validClockTzRule(const char *rule) {
+  size_t length = rule ? strlen(rule) : 0;
+  if (length < 4 || length >= sizeof(((WebClockRequest *)0)->tzRule)) return false;
+  if (!isalpha((unsigned char)rule[0]) && rule[0] != '<') return false;
+  for (size_t i = 0; i < length; i++) {
+    if (!isalnum((unsigned char)rule[i]) && !strchr("<>+-:.,/", rule[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/*
+  Moves the clock to a city. A TZ rule belongs to the place it came with:
+
+  - a rule given (even an empty or unusable one) replaces the saved rule;
+  - no rule given, same city and offset: the saved rule stays, so an older
+    WebConfig or backup cannot strip daylight saving from an unchanged city;
+  - no rule given, anything moved: the saved rule goes, and the new offset is
+    used as it is.
+*/
+void setClockZone(const char *city, int offsetMinutes, const char *rule,
+                  const char *zone) {
+  offsetMinutes = constrain(offsetMinutes, -12 * 60, 14 * 60);
+  bool moved = clockCityName != city || clockUtcOffsetMinutes != offsetMinutes;
+  if (rule) {
+    bool usable = validClockTzRule(rule);
+    clockTzRule = usable ? rule : "";
+    clockTimeZoneName = usable && zone ? zone : "";
+  } else if (moved) {
+    clockTzRule = "";
+    clockTimeZoneName = "";
+  }
+  clockCityName = city;
+  clockUtcOffsetMinutes = offsetMinutes;
+}
+
 String clockTimezoneRule() {
+  if (clockTzRule.length()) return clockTzRule;
   if (clockUtcOffsetMinutes == 600 &&
       (clockCityName == "Canberra" || clockCityName == "Sydney" ||
        clockCityName == "Melbourne")) {
@@ -16829,6 +17037,8 @@ String buildStatusJson() {
   doc["clock24Hour"] = clock24Hour;
   doc["clockCity"] = clockCityName;
   doc["clockUtcOffsetMinutes"] = clockUtcOffsetMinutes;
+  doc["clockTzRule"] = clockTzRule;
+  doc["clockTimeZone"] = clockTimeZoneName;
   doc["manualClockEpoch"] = manualClockEpoch;
   time_t statusEpoch = time(nullptr);
   bool statusTimeValid = statusEpoch > 1700000000;
@@ -16873,6 +17083,9 @@ String buildStatusJson() {
   doc["rfRepeatEnabled"] = rfRepeatEnabled;
   doc["physicalRepeatDelayMs"] = physicalRepeatDelayMs;
   doc["physicalRepeatRateHz"] = physicalRepeatRateHz;
+  doc["networkRepeatEnabled"] = networkRepeatEnabled;
+  doc["networkRepeatDelayMs"] = networkRepeatDelayMs;
+  doc["networkRepeatIntervalMs"] = networkRepeatIntervalMs;
   doc["buttonBacklightBrightness"] = buttonBacklightBrightness;
   doc["faceDownSleepEnabled"] = faceDownSleepEnabled;
   doc["wakeMode"] = wakeMode;
@@ -16940,6 +17153,15 @@ void handleClockSettingsApi() {
     -12 * 60, 14 * 60);
   const char *city = doc["clockCity"] | clockCityName.c_str();
   strlcpy(request.city, city && city[0] ? city : "UTC", sizeof(request.city));
+  const char *tzRule = doc["clockTzRule"].as<const char *>();
+  if (tzRule) {
+    request.hasTzRule = true;
+    // One too long to hold is dropped rather than cut short.
+    if (validClockTzRule(tzRule)) {
+      strlcpy(request.tzRule, tzRule, sizeof(request.tzRule));
+    }
+    strlcpy(request.timeZone, doc["clockTimeZone"] | "", sizeof(request.timeZone));
+  }
   uint64_t manualEpoch = doc["manualClockEpoch"] | (uint64_t)0;
   request.hasManualEpoch = manualEpoch > 0;
   request.manualEpoch = manualEpoch;
@@ -17253,10 +17475,12 @@ void applySettingsJson(JsonVariantConst settings) {
   clockUseInternetTime = settings["clockUseInternetTime"] | clockUseInternetTime;
   clock24Hour = settings["clock24Hour"] | clock24Hour;
   const char *city = settings["clockCity"].as<const char *>();
-  if (city && city[0]) clockCityName = city;
-  clockUtcOffsetMinutes = constrain(
-    (int)(settings["clockUtcOffsetMinutes"] | clockUtcOffsetMinutes),
-    -12 * 60, 14 * 60);
+  // A copy: setClockZone() writes clockCityName while it reads the city.
+  String newCity = city && city[0] ? String(city) : clockCityName;
+  setClockZone(newCity.c_str(),
+               (int)(settings["clockUtcOffsetMinutes"] | clockUtcOffsetMinutes),
+               settings["clockTzRule"].as<const char *>(),
+               settings["clockTimeZone"].as<const char *>());
   uint64_t configuredManualEpoch = settings["manualClockEpoch"] | (uint64_t)0;
   if (configuredManualEpoch > 0) manualClockEpoch = configuredManualEpoch;
   wakeMode = constrain((int)(settings["wakeMode"] | wakeMode),
@@ -17283,6 +17507,13 @@ void applySettingsJson(JsonVariantConst settings) {
   physicalRepeatRateHz = constrain(
     (int)(settings["physicalRepeatRateHz"] | physicalRepeatRateHz),
     (int)BUTTON_REPEAT_RATE_MIN_HZ, (int)BUTTON_REPEAT_RATE_MAX_HZ);
+  networkRepeatEnabled = settings["networkRepeatEnabled"] | networkRepeatEnabled;
+  networkRepeatDelayMs = clampRepeatMs(
+    settings["networkRepeatDelayMs"] | (long)networkRepeatDelayMs,
+    NET_REPEAT_DELAY_MIN_MS, NET_REPEAT_DELAY_MAX_MS);
+  networkRepeatIntervalMs = clampRepeatMs(
+    settings["networkRepeatIntervalMs"] | (long)networkRepeatIntervalMs,
+    NET_REPEAT_INTERVAL_MIN_MS, NET_REPEAT_INTERVAL_MAX_MS);
   buttonBacklightBrightness = (uint8_t)constrain(
     (int)(settings["buttonBacklightBrightness"] | (int)buttonBacklightBrightness), 0, 100);
   faceDownSleepEnabled = settings["faceDownSleepEnabled"] | faceDownSleepEnabled;
@@ -19244,18 +19475,25 @@ void serviceHomeAssistantLive(uint32_t now) {
   haPollCursor++;
 }
 
+bool networkCommandUsesDock(const DeviceCommand &command) {
+  if (command.kind == DeviceCommand::HOMEBRIDGE) return homebridgeShouldUseDock();
+  if (command.kind == DeviceCommand::MQTT) return mqttShouldUseDock();
+  if (command.kind != DeviceCommand::HOMEASSISTANT) return false;
+  /* The dock's relay packet only has room for a numeric value, so a command
+     carrying text or true/false (an input, a Roku key, mute) goes direct. */
+  bool needsDirect = command.haDataKind == HA_DATA_TEXT ||
+                     command.haDataKind == HA_DATA_TRUE ||
+                     command.haDataKind == HA_DATA_FALSE;
+  return homeAssistantShouldUseDock() && !needsDirect;
+}
+
 bool transmitHomeAssistantCommand(const DeviceCommand &command) {
   if (!homeAssistantConfigured()) {
     Serial.println("Home Assistant: not set up");
     return false;
   }
   if (!command.haEntityId || !command.haService) return false;
-  /* The dock's relay packet only has room for a numeric value, so a command
-     carrying text or true/false (an input, a Roku key, mute) goes direct. */
-  bool needsDirect = command.haDataKind == HA_DATA_TEXT ||
-                     command.haDataKind == HA_DATA_TRUE ||
-                     command.haDataKind == HA_DATA_FALSE;
-  bool viaDock = homeAssistantShouldUseDock() && !needsDirect;
+  bool viaDock = networkCommandUsesDock(command);
   bool sent = viaDock ? callHomeAssistantViaDock(command)
                       : callHomeAssistantDirect(command);
   if (sent && viaDock) flashEspNowCommandFeedback();
@@ -20238,6 +20476,12 @@ void appendRuntimeSequenceStep(ActivityStep *steps, uint8_t &stepCount,
   }
 }
 
+// A device's or a button's own timing: {"delayMs":600,"intervalMs":250}.
+// Absent means "use the level above".
+static RepeatTiming repeatTimingFromJson(JsonVariantConst source) {
+  return repeatOverride(source["delayMs"] | 0L, source["intervalMs"] | 0L);
+}
+
 void loadRuntimeModel(JsonDocument &doc) {
   // Named Now Playing widgets first: the pages below refer to them by id.
   loadNowPlayingSettings(doc["widgets"].as<JsonObjectConst>());
@@ -20251,6 +20495,7 @@ void loadRuntimeModel(JsonDocument &doc) {
   pendingDeviceOpen = -1;
   deviceReturnPage = 1;
   if (currentPage > 1) currentPage = 1;
+  stopHeldRepeat("stopped for a reload");   // It points into these arrays.
   bool smartBindingsApplied[MAX_RUNTIME_DEVICES] = {};
   clearRuntimeCommands();
   DEVICE_COUNT = 0;
@@ -20328,7 +20573,12 @@ void loadRuntimeModel(JsonDocument &doc) {
   for (JsonObjectConst source : doc["devices"].as<JsonArrayConst>()) {
     if (DEVICE_COUNT >= MAX_RUNTIME_DEVICES) break;
     const char *sourceId = source["id"] | "";
-    if (sourceId[0] && findRuntimeDevice(sourceId)) continue;
+    RepeatTiming deviceRepeat = repeatTimingFromJson(source["repeatTiming"]);
+    Device *loadedAlready = sourceId[0] ? findRuntimeDevice(sourceId) : nullptr;
+    if (loadedAlready) {
+      if (repeatTimingSet(deviceRepeat)) loadedAlready->repeatTiming = deviceRepeat;
+      continue;
+    }
     String bluetoothProfile = source["bluetoothProfile"] | "";
     String sourceName = source["name"] | "";
     bluetoothProfile.toLowerCase();
@@ -20339,6 +20589,7 @@ void loadRuntimeModel(JsonDocument &doc) {
       bluetoothProfile.indexOf("chromecast") >= 0 ||
       sourceName.indexOf("chromecast") >= 0 || sourceName.indexOf("google tv") >= 0;
     Device &device = devices[DEVICE_COUNT++];
+    device.repeatTiming = deviceRepeat;
     strlcpy(device.id, sourceId, sizeof(device.id));
     // Also written back folded by buildRuntimePayload's next save, so a name
     // imported before 5.11 stops carrying its non-breaking spaces around.
@@ -20649,6 +20900,7 @@ void loadRuntimeModel(JsonDocument &doc) {
       runtimeBinding.deviceIndex = (uint8_t)(device - devices);
       runtimeBinding.commandIndex = (uint8_t)(command - device->commands);
       runtimeBinding.repeat = binding["repeat"] | command->repeatDefault;
+      runtimeBinding.repeatTiming = repeatTimingFromJson(binding["repeatTiming"]);
       activity.deviceMask |= (uint16_t)(1U << runtimeBinding.deviceIndex);
     }
 
@@ -20798,6 +21050,7 @@ void loadRuntimeModel(JsonDocument &doc) {
       runtimeBinding.deviceIndex = (uint8_t)(bindingDevice - devices);
       runtimeBinding.commandIndex = (uint8_t)(command - bindingDevice->commands);
       runtimeBinding.repeat = binding["repeat"] | command->repeatDefault;
+      runtimeBinding.repeatTiming = repeatTimingFromJson(binding["repeatTiming"]);
     }
   }
 
@@ -20973,6 +21226,8 @@ bool persistSettingsToRuntimeConfig() {
   settings["clockCity"] = clockCityName;
   settings["city"] = clockCityName;
   settings["clockUtcOffsetMinutes"] = clockUtcOffsetMinutes;
+  settings["clockTzRule"] = clockTzRule;
+  settings["clockTimeZone"] = clockTimeZoneName;
   settings["manualClockEpoch"] = manualClockEpoch;
   settings["brightness"] = brightness;
   settings["sleepSeconds"] = timeoutSeconds;
@@ -20990,6 +21245,9 @@ bool persistSettingsToRuntimeConfig() {
   settings["rfRepeatEnabled"] = rfRepeatEnabled;
   settings["physicalRepeatDelayMs"] = physicalRepeatDelayMs;
   settings["physicalRepeatRateHz"] = physicalRepeatRateHz;
+  settings["networkRepeatEnabled"] = networkRepeatEnabled;
+  settings["networkRepeatDelayMs"] = networkRepeatDelayMs;
+  settings["networkRepeatIntervalMs"] = networkRepeatIntervalMs;
   settings["buttonBacklightBrightness"] = buttonBacklightBrightness;
   settings["faceDownSleepEnabled"] = faceDownSleepEnabled;
   settings["debugSplit"] = debugSplitEnabled;
@@ -31326,7 +31584,8 @@ void stopEspNow() {
 bool espNowOperationBusy() {
   return espNowSendWaiting || espNowScanActive || rfLearnActive ||
          dockOtaBusy() || dockPairAckRetriesLeft ||
-         (heldRepeatCommand && irRoute != IR_ROUTE_REMOTE) ||
+         (heldRepeatCommand && (heldRepeatNetwork ? heldRepeatViaDock
+                                                  : irRoute != IR_ROUTE_REMOTE)) ||
          homebridgeDockPending || mqttDockPending || haDockPending ||
          dockDataRequestPending ||
          espNowProbePending || castListRequestPending || adbControlPending ||
@@ -35118,7 +35377,8 @@ void switchEvent(lv_event_t *e) {
     pendingUiRefresh = settingsView == SETTINGS_CLOCK;
   } else if (target == &irRepeatEnabled ||
              target == &chromecastRepeatEnabled ||
-             target == &rfRepeatEnabled) {
+             target == &rfRepeatEnabled ||
+             target == &networkRepeatEnabled) {
     endHeldIrCommand();
     pendingUiRefresh = settingsView == SETTINGS_BUTTONS;
   } else if (target == &faceDownSleepEnabled) {
@@ -36238,8 +36498,9 @@ void serviceWebControlRequests(unsigned long now) {
     clockEnabled = clockRequest.enabled;
     clockUseInternetTime = clockRequest.useInternetTime;
     clock24Hour = clockRequest.use24Hour;
-    clockUtcOffsetMinutes = clockRequest.utcOffsetMinutes;
-    clockCityName = clockRequest.city;
+    setClockZone(clockRequest.city, clockRequest.utcOffsetMinutes,
+                 clockRequest.hasTzRule ? clockRequest.tzRule : nullptr,
+                 clockRequest.timeZone);
     if (!clockUseInternetTime && clockRequest.hasManualEpoch) {
       manualClockEpoch = clockRequest.manualEpoch;
     }
@@ -36248,6 +36509,7 @@ void serviceWebControlRequests(unsigned long now) {
     scheduleRuntimeSettingsSave();
     if (clockUseInternetTime) requestInternetTimeSync();
     pendingUiRefresh = true;
+    Serial.printf("Clock zone rule: %s\n", clockTimezoneRule().c_str());
     Serial.printf("WebConfig Clock: %s, %s, %s, %s, UTC offset %+d min\n",
                   clockEnabled ? "visible" : "hidden",
                   clockUseInternetTime ? "Internet" : "manual",
@@ -36851,7 +37113,7 @@ void setManualClockEvent(lv_event_t *e) {
   manual.tm_min = lv_roller_get_selected(clockRollers[5]);
   manual.tm_sec = 0;
   manual.tm_isdst = -1;
-  setenv("TZ", OPENREMOTE_TZ, 1);
+  setenv("TZ", clockTimezoneRule().c_str(), 1);
   tzset();
   time_t epoch = mktime(&manual);
   if (epoch > 0) {
@@ -36864,10 +37126,31 @@ void setManualClockEvent(lv_event_t *e) {
   }
 }
 
+struct ClockCityChoice {
+  const char *city;
+  int16_t offsetMinutes;
+  const char *rule;
+  const char *zone;
+};
+
+// The on-remote city list. Offsets are standard time; the rule adds the rest.
+static const ClockCityChoice CLOCK_CITIES[] = {
+  {"Canberra", 600, "AEST-10AEDT,M10.1.0,M4.1.0/3", "Australia/Sydney"},
+  {"Sydney", 600, "AEST-10AEDT,M10.1.0,M4.1.0/3", "Australia/Sydney"},
+  {"Melbourne", 600, "AEST-10AEDT,M10.1.0,M4.1.0/3", "Australia/Melbourne"},
+  {"Brisbane", 600, "AEST-10", "Australia/Brisbane"},
+  {"Perth", 480, "AWST-8", "Australia/Perth"},
+  {"Adelaide", 570, "ACST-9:30ACDT,M10.1.0,M4.1.0/3", "Australia/Adelaide"},
+  {"Darwin", 570, "ACST-9:30", "Australia/Darwin"},
+  {"Hobart", 600, "AEST-10AEDT,M10.1.0,M4.1.0/3", "Australia/Hobart"},
+  {"UTC", 0, "UTC0", "Etc/UTC"}
+};
+
 void chooseClockCity(lv_event_t *e) {
-  const char *city = (const char *)lv_event_get_user_data(e);
-  if (!city || !wifiOn || !hasSelectedWifiProfile()) return;
-  clockCityName = city;
+  const ClockCityChoice *choice =
+    (const ClockCityChoice *)lv_event_get_user_data(e);
+  if (!choice || !wifiOn || !hasSelectedWifiProfile()) return;
+  setClockZone(choice->city, choice->offsetMinutes, choice->rule, choice->zone);
   clockUseInternetTime = true;
   saveSettings();
   scheduleRuntimeSettingsSave();
@@ -36882,14 +37165,12 @@ void renderClockCityPageOmote() {
               &lv_font_montserrat_12, textPrimary());
     return;
   }
-  static const char *cities[] = {
-    "Canberra", "Sydney", "Melbourne", "Brisbane", "Perth",
-    "Adelaide", "Darwin", "Hobart", "UTC"
-  };
   makeLabel(content, "Select nearest city", 8, 4, &lv_font_montserrat_12, textPrimary());
-  for (uint8_t i = 0; i < sizeof(cities) / sizeof(cities[0]); i++) {
-    lv_obj_t *city = makeOmoteButton(content, cities[i], 8, 34 + i * 40, 224, 36);
-    lv_obj_add_event_cb(city, chooseClockCity, LV_EVENT_CLICKED, (void *)cities[i]);
+  for (uint8_t i = 0; i < sizeof(CLOCK_CITIES) / sizeof(CLOCK_CITIES[0]); i++) {
+    lv_obj_t *city = makeOmoteButton(content, CLOCK_CITIES[i].city, 8, 34 + i * 40,
+                                     224, 36);
+    lv_obj_add_event_cb(city, chooseClockCity, LV_EVENT_CLICKED,
+                        (void *)&CLOCK_CITIES[i]);
   }
 }
 
@@ -37396,14 +37677,22 @@ void buttonSliderEvent(lv_event_t *e) {
     value = constrain(value, (int)BUTTON_REPEAT_RATE_MIN_HZ,
                       (int)BUTTON_REPEAT_RATE_MAX_HZ);
     physicalRepeatRateHz = value;
+  } else if (setting == 3) {
+    value = clampRepeatMs(value * 50L, NET_REPEAT_DELAY_MIN_MS,
+                          NET_REPEAT_DELAY_MAX_MS);
+    networkRepeatDelayMs = value;
+  } else if (setting == 4) {
+    value = clampRepeatMs(value * 50L, NET_REPEAT_INTERVAL_MIN_MS,
+                          NET_REPEAT_INTERVAL_MAX_MS);
+    networkRepeatIntervalMs = value;
   } else {
     value = constrain(value, 0, 100);
     buttonBacklightBrightness = (uint8_t)value;
     buttonBacklight(!displaySleeping);
   }
-  if (setting >= 0 && setting < 3 && buttonValueLabels[setting]) {
+  if (setting >= 0 && setting < 5 && buttonValueLabels[setting]) {
     char text[16];
-    if (setting == 0) snprintf(text, sizeof(text), "%dms", value);
+    if (setting == 0 || setting >= 3) snprintf(text, sizeof(text), "%dms", value);
     else if (setting == 1) snprintf(text, sizeof(text), "%d/s", value);
     else snprintf(text, sizeof(text), "%d%%", value);
     lv_label_set_text(buttonValueLabels[setting], text);
@@ -37428,15 +37717,17 @@ void makeButtonTimingSlider(const char *label, int y, int minValue,
   if (!parent) parent = content;
   makeLabel(parent, label, x, y, &lv_font_montserrat_12, textPrimary());
   char text[16];
-  if (setting == 0) snprintf(text, sizeof(text), "%dms", value);
+  bool inMs = setting == 0 || setting >= 3;
+  if (inMs) snprintf(text, sizeof(text), "%dms", value);
   else if (setting == 1) snprintf(text, sizeof(text), "%d/s", value);
   else snprintf(text, sizeof(text), "%d%%", value);
-  lv_obj_t *number = makeLabel(parent, text, x + width - 44, y,
+  int numberWidth = setting >= 3 ? 56 : 44;   // Room for "2000ms".
+  lv_obj_t *number = makeLabel(parent, text, x + width - numberWidth, y,
                                &lv_font_montserrat_12,
                                menuStyle == 0 ? lvRgb(90, 162, 255)
                                               : (omoteStyle ? lvRgb(0x21, 0x96, 0xF3) : lvRgb(95, 180, 255)));
   buttonValueLabels[setting] = number;
-  lv_obj_set_width(number, 44);
+  lv_obj_set_width(number, numberWidth);
   lv_obj_set_style_text_align(number, LV_TEXT_ALIGN_RIGHT, 0);
   lv_obj_t *slider = lv_slider_create(parent);
   lv_obj_set_pos(slider, x, y + 23);
@@ -37444,7 +37735,7 @@ void makeButtonTimingSlider(const char *label, int y, int minValue,
   if (omoteStyle || menuStyle == 0) styleOmoteSlider(slider); else styleModernSlider(slider);
   addPhysicalNavFocusable(slider);
   int sliderValue = value;
-  if (setting == 0) {
+  if (inMs) {
     lv_slider_set_range(slider, minValue / 50, maxValue / 50);
     sliderValue = value / 50;
   } else {
@@ -37488,6 +37779,24 @@ void renderButtonsPageOmote() {
     makeOmoteDivider(timingCard, 8 + 41 + 4);
     makeButtonTimingSlider("Repeat speed", 58, BUTTON_REPEAT_RATE_MIN_HZ,
       BUTTON_REPEAT_RATE_MAX_HZ, physicalRepeatRateHz, 1, timingCard, 14, 196, true);
+    y += 2 * 50 + 2 + 12;
+  }
+
+  // Network commands: each button opts in with "Repeat while held", and a
+  // device or button may carry its own timing (both set in WebConfig).
+  lv_obj_t *networkCard = makeOmoteCard(content, y, repeatRowH + 2);
+  makeOmoteRow(networkCard, "Home Assistant",
+               networkRepeatEnabled ? "Also Homebridge, MQTT" : "Send once per press",
+               0, repeatRowH, &networkRepeatEnabled);
+  y += repeatRowH + 2 + 12;
+
+  if (networkRepeatEnabled) {
+    lv_obj_t *networkTiming = makeOmoteCard(content, y, 2 * 50 + 2);
+    makeButtonTimingSlider("HA delay", 8, NET_REPEAT_DELAY_MIN_MS,
+      NET_REPEAT_DELAY_MAX_MS, networkRepeatDelayMs, 3, networkTiming, 14, 196, true);
+    makeOmoteDivider(networkTiming, 8 + 41 + 4);
+    makeButtonTimingSlider("HA repeat every", 58, NET_REPEAT_INTERVAL_MIN_MS,
+      NET_REPEAT_INTERVAL_MAX_MS, networkRepeatIntervalMs, 4, networkTiming, 14, 196, true);
     y += 2 * 50 + 2 + 12;
   }
 
@@ -39235,6 +39544,28 @@ int activitySliderCardPixels(uint8_t thumbSize) {
   return max(44, (int)thumbSize + 6);
 }
 
+// An activity card's name, always on one line. A name too wide for the space
+// between the icon and the chevrons steps down in size (not below 14 pt), and
+// only then ends in dots. LVGL's dot mode needs a fixed height: with the width
+// alone set, a long name wraps onto the "Slide to activate" line.
+lv_obj_t *makeActivityNameLabel(lv_obj_t *card, const char *text, int x, int y) {
+  int width = max(72, 189 - x);   // the chevrons start at x = 193
+  const lv_font_t *wanted = fontForSize(activityTextSize);
+  const lv_font_t *font = wanted;
+  for (int size = activityTextSize; ; size -= 2) {
+    font = fontForSize(size);
+    lv_point_t extent;
+    lv_txt_get_size(&extent, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (extent.x <= width || size <= 14) break;
+  }
+  // Keep the baseline where the chosen size would have put it.
+  y += (wanted->line_height - wanted->base_line) - (font->line_height - font->base_line);
+  lv_obj_t *name = makeLabel(card, text, x, y, font, textPrimary());
+  lv_obj_set_size(name, width, font->line_height);
+  lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+  return name;
+}
+
 // Highest row index actually populated on the remote page being built, +1.
 // Reset by renderActivityPage()/renderDevicePage(), raised by each tile.
 // finaliseRemotePageScrolling() needs it to pick the right calibration entry.
@@ -39649,10 +39980,7 @@ void renderActivitiesPage() {
 
     int textX = thumbSize + 14;
     int nameY = max(3, (cardHeight - 36) / 2);
-    lv_obj_t *name = makeLabel(card, activities[i].name, textX, nameY,
-                               fontForSize(activityTextSize), textPrimary());
-    lv_obj_set_width(name, max(72, 185 - textX));
-    lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+    lv_obj_t *name = makeActivityNameLabel(card, activities[i].name, textX, nameY);
     lv_obj_clear_flag(name, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_t *instruction = makeLabel(card, "Slide to activate", textX, nameY + 22,
                                         &lv_font_montserrat_12, textSecondary());
@@ -39807,10 +40135,7 @@ void makeNestedActivitySlider(const Tile &tile, uint8_t targetActivityIndex,
   if (tile.showText) {
     int textX = thumbSize + 14;
     int nameY = max(3, (cardHeight - 36) / 2);
-    lv_obj_t *name = makeLabel(card, tile.label, textX, nameY,
-                               fontForSize(activityTextSize), textPrimary());
-    lv_obj_set_width(name, max(72, 185 - textX));
-    lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+    lv_obj_t *name = makeActivityNameLabel(card, tile.label, textX, nameY);
     lv_obj_clear_flag(name, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_t *instruction = makeLabel(card, "Slide to activate", textX, nameY + 22,
                                         &lv_font_montserrat_12, textSecondary());
