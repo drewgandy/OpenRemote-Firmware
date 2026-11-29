@@ -4,7 +4,7 @@ import contextlib, datetime as dt, glob, hashlib, io, json, os, re, select, shut
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-APP_VERSION="2.88.1"
+APP_VERSION="2.88.2"
 SERIAL_BAUD=460800
 # 2.68 adds Linux as a third supported platform. Until now every non-Windows
 # branch in this file assumed macOS outright - AppleScript dialogs, diskutil,
@@ -2066,9 +2066,22 @@ def usb_handshake(port_obj,fd,timeout=30):
             last_error=str(e)
         time.sleep(0.35)
     raise TimeoutError((last_error or "No OpenRemote USB response")+". Make sure firmware 1.24 or newer is installed, the remote is awake, and Arduino Serial Monitor is closed.")
+def version_key(version):
+    """Sortable form of an OpenRemote version string.
+
+    Upstream versions are two-part decimals compared as numbers ("5.86" <
+    "6.12"), so the first two parts are still read as one float. This fork
+    adds a third part ("6.12.3"), which float() rejected outright - so every
+    USB feature with a minimum version refused fork firmware as too old.
+    Any parts after the second now break ties instead."""
+    parts=re.findall(r"[0-9]+",str(version or ""))
+    if not parts: raise ValueError("no version in "+repr(version))
+    head=float(parts[0]+("."+parts[1] if len(parts)>1 else ""))
+    return (head,)+tuple(int(p) for p in parts[2:])
+
 def firmware_at_least(response,minimum):
     try:
-        return float(str(response.get("firmwareVersion","0")))>=float(minimum)
+        return version_key(response.get("firmwareVersion","0"))>=version_key(minimum)
     except Exception:
         return False
 def require_usb_firmware(response,minimum="1.24"):
