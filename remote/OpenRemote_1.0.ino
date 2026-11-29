@@ -12,8 +12,8 @@
     - Settings > Buttons: the repeat switches sit under one "Hold to repeat"
       heading with a line saying what it does. Home Assistant joins IR, RF
       and Chromecast in that list, and each timing card is labelled with the
-      outputs it drives ("IR, RF and Chromecast timing", "Home Assistant
-      timing"). Sliders read "Wait before repeating", "Repeat speed" and
+      outputs it drives ("IR, RF and Chromecast timing", "HA, Homebridge
+      and MQTT timing"). Sliders read "Wait before repeating", "Repeat speed" and
       "Send again every". Test button has its own "Testing" heading.
 
   6.12 - 2026-11-17
@@ -37815,7 +37815,7 @@ void renderButtonsPageOmote() {
 
   if (networkRepeatEnabled) {
     lv_obj_t *networkTiming = makeOmoteCard(content, y, timingCardH);
-    makeLabel(networkTiming, "Home Assistant timing", 14, 8,
+    makeLabel(networkTiming, "HA, Homebridge and MQTT timing", 14, 8,
               &lv_font_montserrat_12, textSecondary());
     makeButtonTimingSlider("Wait before repeating", timingHeadH + 8,
       NET_REPEAT_DELAY_MIN_MS, NET_REPEAT_DELAY_MAX_MS,
