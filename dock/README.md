@@ -53,6 +53,12 @@ operations have to read the current value before writing the new one, so
 through the dock that is two round trips on a warm link, against an association
 plus two on a cold one.
 
+From dock firmware 1.84.1 every Home Assistant button can go this way,
+including inputs, mute and Roku keys. If the dock cannot be reached, or says it
+has no Home Assistant details or Wi-Fi, the remote sends the command itself and
+leaves the dock alone for 30 seconds where retrying would only add delay. A
+command the dock received but never answered is not sent again.
+
 **Live tiles.** The permanent connection buys something the remote cannot do at
 all on its own. The dock holds a Home Assistant WebSocket and an MQTT
 subscription open, so a tile showing whether a light is on stays right the

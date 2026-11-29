@@ -7875,6 +7875,7 @@ void stopIrReceiver() {
 #include "atvv_test_audio.h"
 #include "debug_log.h"
 #include "button_repeat.h"
+#include "openremote_ha_relay.h"
 // From here on, everything printed to Serial is also kept in the debug log.
 // The USB Studio protocol is given the UART itself, so transfers stay out.
 static HardwareSerial &usbSerialRaw = Serial;
@@ -9579,6 +9580,8 @@ bool haEnabled = false;
 String haBaseUrl;
 String haToken;
 bool haViaDock = true;
+bool haCall2DockKnown = false;   // The dock below takes text and true/false calls.
+uint8_t haCall2DockMac[6] = {};
 
 bool mqttEnabled = false;
 String mqttHost;
@@ -14170,6 +14173,8 @@ void loadSettings() {
   mqttViaDock = preferences.getBool("mqViaDock", true);
   haEnabled = preferences.getBool("haEn", false);
   haViaDock = preferences.getBool("haViaDock", true);
+  haCall2DockKnown = preferences.getBytesLength("haDock2") == 6 &&
+                     preferences.getBytes("haDock2", haCall2DockMac, 6) == 6;
   espNowTxPower = preferences.getUChar("enTxPwr", 2);
   if (espNowTxPower > 2) espNowTxPower = 2;
   clockEnabled = preferences.getBool("clock", true);
@@ -19138,6 +19143,14 @@ void serviceMqtt(uint32_t now) {
    entity in the body - because that is one round trip and needs no session.
    The WebSocket API would buy live state, which this build does not attempt.
  * ====================================================================== */
+enum HaDockResult : uint8_t { HA_DOCK_OK, HA_DOCK_FAILED, HA_DOCK_NOT_SENT };
+static const uint32_t HA_DOCK_SKIP_MS = 30000UL;
+static const uint32_t HA_RADIO_DEFER_MS = 1500UL;
+bool haDockSkipping = false;
+uint32_t haDockSkipSinceMs = 0;
+uint32_t haConnectStartedMs = 0;   // holdHomeAssistantRadio()'s background reconnect
+bool haRadioDeferred = false;
+uint32_t haRadioDeferUntilMs = 0;
 volatile bool haDockPending = false;
 volatile bool haDockOk = false;
 volatile int16_t haDockStatus = 0;
@@ -19298,59 +19311,176 @@ void sendHomeAssistantConfigToDock() {
                 config.baseUrl[0] ? config.baseUrl : "(not configured)", (unsigned)total);
 }
 
-bool callHomeAssistantViaDock(const DeviceCommand &command) {
-  EspNowHaCallPacket packet = {};
-  packet.magic = ESPNOW_HA_CALL_MAGIC;
-  packet.hasData = command.haHasData ? 1 : 0;
-  packet.dataValue = command.haDataValue;
-  strlcpy(packet.entityId, command.haEntityId ? command.haEntityId : "", sizeof(packet.entityId));
-  strlcpy(packet.service, command.haService ? command.haService : "", sizeof(packet.service));
-  strlcpy(packet.dataKey, command.haDataKey ? command.haDataKey : "", sizeof(packet.dataKey));
+void sendDockWifiDetails();
 
+static_assert(HA_RELAY_TEXT == HA_DATA_TEXT && HA_RELAY_TRUE == HA_DATA_TRUE &&
+              HA_RELAY_FALSE == HA_DATA_FALSE && HA_RELAY_NUMBER == HA_DATA_NUMBER,
+              "HA data kinds drifted from the relay header");
+
+bool haCommandNeedsCall2(const DeviceCommand &command) {
+  return command.haDataKind == HA_DATA_TEXT ||
+         command.haDataKind == HA_DATA_TRUE ||
+         command.haDataKind == HA_DATA_FALSE;
+}
+
+bool packHomeAssistantCall2(const DeviceCommand &command, EspNowHaCall2Packet &packet) {
+  // Same precedence as homeAssistantCallBody(), so both routes send one body.
+  uint8_t kind = command.haHasData ? HA_DATA_NUMBER : HA_DATA_NONE;
+  if (command.haDataKind == HA_DATA_TRUE || command.haDataKind == HA_DATA_FALSE ||
+      (command.haDataKind == HA_DATA_TEXT && command.haDataText)) {
+    kind = command.haDataKind;
+  }
+  return haRelayPack(packet, command.haEntityId, command.haService, command.haDataKey,
+                     kind, command.haDataText, command.haDataValue);
+}
+
+/* Stops trying the dock for a while, so a dock that is unplugged or off the
+   network costs one slow press rather than every press. */
+void skipHomeAssistantDock(const char *why) {
+  haDockSkipping = true;
+  haDockSkipSinceMs = millis();
+  Serial.printf("Home Assistant via dock: %s - sending direct for %lu s\n", why,
+                (unsigned long)(HA_DOCK_SKIP_MS / 1000UL));
+}
+
+bool homeAssistantDockSkipped() {
+  if (haDockSkipping && (uint32_t)(millis() - haDockSkipSinceMs) >= HA_DOCK_SKIP_MS) {
+    haDockSkipping = false;
+  }
+  return haDockSkipping;
+}
+
+/* Whether the first paired dock has firmware that takes text and true/false. */
+bool dockKnownToTakeCall2() {
+  return espNowDeviceCount > 0 &&
+         (haRelayDockSupportsCall2(espNowDevices[0].version) ||
+          (haCall2DockKnown && memcmp(haCall2DockMac, espNowDevices[0].mac, 6) == 0));
+}
+
+/* Asks the dock for its version, the first time it matters. Remembered across
+   restarts so a wake from deep sleep does not have to ask again. Needs the
+   link up. */
+bool confirmDockTakesCall2() {
+  if (!dockKnownToTakeCall2()) {
+    uint32_t ping = ESPNOW_DOCK_PING_MAGIC;
+    espNowDevices[0].version[0] = '\0';
+    if (!sendEspNowWithRetry(espNowDevices[0].mac, (const uint8_t *)&ping, sizeof(ping))) {
+      return false;
+    }
+    uint32_t started = millis();
+    while (!espNowDevices[0].version[0] && (millis() - started) < 300UL) delay(5);
+  }
+  return dockKnownToTakeCall2();
+}
+
+/* Keeps NVS in step with what the dock last reported. From loop(), never from
+   the ESP-NOW callback: it writes flash. */
+void saveDockCall2Support() {
+  if (!espNowDeviceCount || !espNowDevices[0].version[0]) return;
+  bool takes = haRelayDockSupportsCall2(espNowDevices[0].version);
+  bool saved = haCall2DockKnown && memcmp(haCall2DockMac, espNowDevices[0].mac, 6) == 0;
+  if (takes == saved) return;
+  haCall2DockKnown = takes;
+  memcpy(haCall2DockMac, espNowDevices[0].mac, 6);
+  preferences.begin(PREFERENCES_NAMESPACE, false);
+  if (takes) preferences.putBytes("haDock2", haCall2DockMac, 6);
+  else preferences.remove("haDock2");
+  preferences.end();
+}
+
+/*
+  A Wi-Fi connection that a widget started in the background has the radio
+  hopping channels, and the dock cannot be reached until it lands. A key press
+  matters more: drop the attempt, and let the widget try again shortly after.
+*/
+void pauseBackgroundWifiForDock() {
+  if (!haDirectOwnsRadio || !networkStackActive || WiFi.status() == WL_CONNECTED) return;
+  if (webConfigQrPageActive() || setupApActive || ntpSyncPending || wifiScanPending ||
+      wifiConnectPending || weatherOwnsRadio || dockOtaBusy()) return;
+  Serial.println("Home Assistant via dock: pausing the background Wi-Fi connection");
+  haDirectOwnsRadio = false;
+  haConnectStartedMs = 0;
+  stopNetworkStack();
+}
+
+/*
+  NOT_SENT means the dock certainly did not run the command, so the remote may
+  send it itself. FAILED means it did run it, or may have, and sending it again
+  could step the volume twice or toggle something back.
+*/
+HaDockResult callHomeAssistantViaDock(const DeviceCommand &command) {
+  EspNowHaCallPacket numeric = {};
+  EspNowHaCall2Packet full = {};
+  const uint8_t *frame = (const uint8_t *)&numeric;
+  size_t frameBytes = sizeof(numeric);
+  bool needsCall2 = haCommandNeedsCall2(command);
+  if (needsCall2) {
+    if (!packHomeAssistantCall2(command, full)) return HA_DOCK_NOT_SENT;
+    frame = (const uint8_t *)&full;
+    frameBytes = sizeof(full);
+  } else {
+    numeric.magic = ESPNOW_HA_CALL_MAGIC;
+    numeric.hasData = command.haHasData ? 1 : 0;
+    numeric.dataValue = command.haDataValue;
+    strlcpy(numeric.entityId, command.haEntityId ? command.haEntityId : "", sizeof(numeric.entityId));
+    strlcpy(numeric.service, command.haService ? command.haService : "", sizeof(numeric.service));
+    strlcpy(numeric.dataKey, command.haDataKey ? command.haDataKey : "", sizeof(numeric.dataKey));
+  }
+
+  haRadioDeferUntilMs = millis() + HA_RADIO_DEFER_MS;
+  haRadioDeferred = true;
+  pauseBackgroundWifiForDock();
   if (!ensureEspNowLink()) {
-    Serial.println("Home Assistant via dock: could not bring the link up");
-    return false;
+    skipHomeAssistantDock("could not bring the link up");
+    return HA_DOCK_NOT_SENT;
+  }
+  if (needsCall2 && !confirmDockTakesCall2()) {
+    Serial.println("Home Assistant via dock: this needs dock firmware 1.84.1 and "
+                   "the dock has not reported it - sending direct");
+    // A dock that answered with an older version stays usable for numbers.
+    if (!espNowDevices[0].version[0]) skipHomeAssistantDock("the dock did not answer");
+    return HA_DOCK_NOT_SENT;
   }
   haDockPending = true;
   haDockOk = false;
+  haDockStatus = 0;
   haDockErrorText[0] = '\0';
-  if (!sendEspNowWithRetry(espNowDevices[0].mac, (const uint8_t *)&packet, sizeof(packet))) {
+  if (!sendEspNowWithRetry(espNowDevices[0].mac, frame, frameBytes)) {
     haDockPending = false;
-    Serial.println("Home Assistant via dock: the call did not reach the dock");
-    return false;
+    skipHomeAssistantDock("the call did not reach the dock");
+    return HA_DOCK_NOT_SENT;
   }
   unsigned long started = millis();
   while (haDockPending && (millis() - started) < 6000UL) delay(5);
+  haRadioDeferUntilMs = millis() + HA_RADIO_DEFER_MS;
   if (haDockPending) {
     haDockPending = false;
-    Serial.println("Home Assistant via dock: the dock did not answer in time");
-    return false;
+    // It acknowledged the frame, so it may well have run it. Not repeated.
+    skipHomeAssistantDock("the dock did not answer in time");
+    return HA_DOCK_FAILED;
   }
   if (!haDockOk) {
     Serial.printf("Home Assistant via dock: %s\n",
                   haDockErrorText[0] ? haDockErrorText : "failed");
-    /* The same second chance the Homebridge and MQTT relays give - a dock
-       that was reflashed or out of range when the details were pushed has no
-       other way back. */
-    if (strstr(haDockErrorText, "no Home Assistant") || strstr(haDockErrorText, "not on Wi-Fi")) {
-      Serial.println("Home Assistant via dock: re-sending details and retrying");
+    /* Both are refused before the dock calls anything, so sending direct is
+       safe. Re-send the details too: a dock that was reflashed or out of range
+       when they were pushed has no other way back. */
+    if (strstr(haDockErrorText, "no Home Assistant")) {
       sendHomeAssistantConfigToDock();
-      delay(1200);
-      haDockPending = true;
-      haDockOk = false;
-      haDockErrorText[0] = '\0';
-      if (sendEspNowWithRetry(espNowDevices[0].mac, (const uint8_t *)&packet, sizeof(packet))) {
-        unsigned long retry = millis();
-        while (haDockPending && (millis() - retry) < 6000UL) delay(5);
-        if (!haDockPending && haDockOk) return true;
-      }
-      haDockPending = false;
+      return HA_DOCK_NOT_SENT;
     }
-    return false;
+    if (strstr(haDockErrorText, "not on Wi-Fi")) {
+      sendDockWifiDetails();
+      sendHomeAssistantConfigToDock();
+      skipHomeAssistantDock("the dock is not on Wi-Fi");
+      return HA_DOCK_NOT_SENT;
+    }
+    return HA_DOCK_FAILED;
   }
   Serial.printf("Home Assistant via dock: %s on %s ok (HTTP %d)\n",
-                packet.service, packet.entityId, (int)haDockStatus);
-  return true;
+                command.haService, command.haEntityId, (int)haDockStatus);
+  devicePageSourceNoteCommand(command);
+  return HA_DOCK_OK;
 }
 
 /* Every entity a tile on any page wants to watch. Deduplicated, because an
@@ -19397,7 +19527,6 @@ void sendHomeAssistantWatchListToDock() {
                 (unsigned)count, count == 1 ? "y" : "ies");
 }
 
-uint32_t haConnectStartedMs = 0;   // holdHomeAssistantRadio()'s background reconnect
 
 void releaseHomeAssistantRadio() {
   haConnectStartedMs = 0;
@@ -19448,6 +19577,11 @@ void coversNoteCommand(const DeviceCommand &command, bool sent);
   10-20 s hangs. Gives up for 30 s if 12 s of trying gets nowhere.
 */
 bool holdHomeAssistantRadio(uint32_t now) {
+  // A command has just gone through the dock: leave the radio to it briefly.
+  if (haRadioDeferred) {
+    if ((int32_t)(millis() - haRadioDeferUntilMs) >= 0) haRadioDeferred = false;
+    else if (WiFi.status() != WL_CONNECTED) return false;
+  }
   if (WiFi.status() == WL_CONNECTED) {
     if (haConnectStartedMs) {
       Serial.printf("Home Assistant: Wi-Fi back after %lu ms (RSSI %d)\n",
@@ -19550,12 +19684,10 @@ bool networkCommandUsesDock(const DeviceCommand &command) {
   if (command.kind == DeviceCommand::HOMEBRIDGE) return homebridgeShouldUseDock();
   if (command.kind == DeviceCommand::MQTT) return mqttShouldUseDock();
   if (command.kind != DeviceCommand::HOMEASSISTANT) return false;
-  /* The dock's relay packet only has room for a numeric value, so a command
-     carrying text or true/false (an input, a Roku key, mute) goes direct. */
-  bool needsDirect = command.haDataKind == HA_DATA_TEXT ||
-                     command.haDataKind == HA_DATA_TRUE ||
-                     command.haDataKind == HA_DATA_FALSE;
-  return homeAssistantShouldUseDock() && !needsDirect;
+  if (!homeAssistantShouldUseDock() || homeAssistantDockSkipped()) return false;
+  /* A name or value too long for the relay packet would arrive cut short. */
+  EspNowHaCall2Packet fits;
+  return packHomeAssistantCall2(command, fits);
 }
 
 bool transmitHomeAssistantCommand(const DeviceCommand &command) {
@@ -19564,11 +19696,12 @@ bool transmitHomeAssistantCommand(const DeviceCommand &command) {
     return false;
   }
   if (!command.haEntityId || !command.haService) return false;
-  bool viaDock = networkCommandUsesDock(command);
-  bool sent = viaDock ? callHomeAssistantViaDock(command)
-                      : callHomeAssistantDirect(command);
-  if (sent && viaDock) flashEspNowCommandFeedback();
-  return sent;
+  if (networkCommandUsesDock(command)) {
+    HaDockResult result = callHomeAssistantViaDock(command);
+    if (result == HA_DOCK_OK) flashEspNowCommandFeedback();
+    if (result != HA_DOCK_NOT_SENT) return result == HA_DOCK_OK;
+  }
+  return callHomeAssistantDirect(command);
 }
 
 bool homebridgeAuthorizedRequest(const char *method, const String &path,
@@ -46519,6 +46652,7 @@ void loop() {
     homebridgeConfigPushWanted = false;
     if (homebridgeViaDock) sendHomebridgeConfigToDock();
   }
+  saveDockCall2Support();
   if (haConfigPushWanted) {
     haConfigPushWanted = false;
     if (haViaDock) {

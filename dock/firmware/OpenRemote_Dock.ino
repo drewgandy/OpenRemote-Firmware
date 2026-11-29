@@ -1213,6 +1213,7 @@
 #include <esp_wifi.h>
 #include <Preferences.h>
 #include "openremote_ir_extra_protocols.h"
+#include "openremote_ha_relay.h"
 #include <IRremote.hpp>
 #include <esp_ota_ops.h>
 #include <esp_rom_crc.h>
@@ -1247,7 +1248,7 @@ static inline bool serialHostAttached() {
 }
 
 
-#define OPENREMOTE_DOCK_VERSION_STRING "1.84"
+#define OPENREMOTE_DOCK_VERSION_STRING "1.84.1"
 
 // A literal in the built image, so a tool holding the .bin can tell what it is
 // without running it. The remote firmware carries the same idea under
@@ -1995,6 +1996,9 @@ volatile bool pendingHaTokenReady = false;
 EspNowDockHaTokenPacket pendingHaToken;
 volatile bool pendingHaCall = false;
 EspNowHaCallPacket pendingHaCallPacket;
+EspNowHaCall2Packet pendingHaCall2Packet;
+// Which of the two is waiting for loop().
+volatile bool pendingHaCallIsFull = false;
 uint8_t pendingHaMac[6];
 
 /*
@@ -3575,6 +3579,21 @@ void onEspNowRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len)
     pendingHaCallPacket.dataKey[sizeof(pendingHaCallPacket.dataKey) - 1] = '\0';
     memcpy(pendingHaMac, info->src_addr, 6);
     // Handled from loop(): an HTTP round trip cannot run on the Wi-Fi task.
+    pendingHaCallIsFull = false;
+    pendingHaCall = true;
+    return;
+  }
+
+  if (magic == ESPNOW_HA_CALL2_MAGIC && len >= (int)sizeof(EspNowHaCall2Packet)) {
+    if (!remoteKnown || memcmp(info->src_addr, remoteMac, 6) != 0) return;
+    if (pendingHaCall) return;
+    memcpy(&pendingHaCall2Packet, data, sizeof(pendingHaCall2Packet));
+    pendingHaCall2Packet.entityId[sizeof(pendingHaCall2Packet.entityId) - 1] = '\0';
+    pendingHaCall2Packet.service[sizeof(pendingHaCall2Packet.service) - 1] = '\0';
+    pendingHaCall2Packet.dataKey[sizeof(pendingHaCall2Packet.dataKey) - 1] = '\0';
+    pendingHaCall2Packet.dataText[sizeof(pendingHaCall2Packet.dataText) - 1] = '\0';
+    memcpy(pendingHaMac, info->src_addr, 6);
+    pendingHaCallIsFull = true;
     pendingHaCall = true;
     return;
   }
@@ -5948,10 +5967,21 @@ void serviceHomeAssistant(unsigned long now) {
   }
 
   if (!pendingHaCall) return;
-  pendingHaCall = false;
-  EspNowHaCallPacket call = pendingHaCallPacket;
+  // Both packet types end up as the full one, so there is one path to Home
+  // Assistant. Copied before the flag clears and the callback may overwrite it.
+  EspNowHaCall2Packet call = {};
+  bool packed = true;
+  if (pendingHaCallIsFull) {
+    call = pendingHaCall2Packet;
+  } else {
+    EspNowHaCallPacket numeric = pendingHaCallPacket;
+    packed = haRelayPack(call, numeric.entityId, numeric.service, numeric.dataKey,
+                         numeric.hasData ? HA_RELAY_NUMBER : HA_RELAY_NONE,
+                         nullptr, numeric.dataValue);
+  }
   uint8_t mac[6];
   memcpy(mac, pendingHaMac, 6);
+  pendingHaCall = false;
 
   if (!haEnabled || !haBaseUrl.length() || !haToken.length()) {
     sendHaResult(mac, false, 0, "Dock has no Home Assistant details");
@@ -5968,11 +5998,11 @@ void serviceHomeAssistant(unsigned long now) {
     return;
   }
 
-  String body = String("{\"entity_id\":\"") + call.entityId + "\"";
-  if (call.hasData && call.dataKey[0]) {
-    body += String(",\"") + call.dataKey + "\":" + String(call.dataValue, 2);
+  char body[HA_RELAY_BODY_MAX];
+  if (!packed || !haRelayBody(call, body, sizeof(body))) {
+    sendHaResult(mac, false, 0, "Could not build the Home Assistant request");
+    return;
   }
-  body += "}";
 
   HTTPClient http;
   http.setConnectTimeout(4000);
@@ -5985,7 +6015,7 @@ void serviceHomeAssistant(unsigned long now) {
   }
   http.addHeader("Authorization", "Bearer " + haToken);
   http.addHeader("Content-Type", "application/json");
-  int status = http.POST(body);
+  int status = http.POST(String(body));
   http.end();
   bool ok = status >= 200 && status < 300;
   Serial.printf("Dock: HA %s on %s -> %d\n", call.service, call.entityId, status);

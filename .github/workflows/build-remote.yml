@@ -5,6 +5,9 @@ on:
     paths:
       - "remote/**"
       - "webconfig/**"
+      - "dock/**"
+      - "shared/**"
+      - "tools/make_adb_identity.py"
       - ".github/workflows/build-remote.yml"
   workflow_dispatch:
 
@@ -55,4 +58,45 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: openremote-remote-firmware
+          path: out/
+
+  dock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-dock-6.1.19-${{ runner.os }}-${{ hashFiles('dock/firmware/platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install "platformio==6.1.19"
+
+      # The ADB key is private and not in the repository: each CI build makes
+      # its own. Only matters to docks reading from an Android TV.
+      - name: Make a dock ADB identity
+        run: python3 tools/make_adb_identity.py
+
+      - name: Build
+        working-directory: dock/firmware
+        run: pio run -e openremote_dock
+
+      - name: Collect firmware
+        run: |
+          mkdir -p out
+          cp dock/firmware/.pio/build/openremote_dock/firmware*.bin out/
+          cp dock/firmware/.pio/build/openremote_dock/bootloader.bin out/ || true
+          cp dock/firmware/.pio/build/openremote_dock/partitions.bin out/ || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openremote-dock-firmware
           path: out/
