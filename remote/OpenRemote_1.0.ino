@@ -9,6 +9,12 @@
       on a page (WebConfig). Delay 500 ms and interval 300 ms are starting
       values; each send is timed in the log. A hold stops at 15 seconds, on
       a failed send, or when Settings opens.
+    - Settings > Buttons: the repeat switches sit under one "Hold to repeat"
+      heading with a line saying what it does. Home Assistant joins IR, RF
+      and Chromecast in that list, and each timing card is labelled with the
+      outputs it drives ("IR, RF and Chromecast timing", "Home Assistant
+      timing"). Sliders read "Wait before repeating", "Repeat speed" and
+      "Send again every". Test button has its own "Testing" heading.
 
   6.12 - 2026-11-17
     - Device pages show exactly the screen designer's layout. A button
@@ -37757,51 +37763,74 @@ void renderButtonsPageOmote() {
                          2, lightCard, 14, 196, true);
   y += 52 + 12;
 
+  // "Hold to repeat": one section for every output that can keep sending
+  // while a button is held, so the HA switch and sliders no longer read as
+  // separate Home Assistant settings. Each timing card names the outputs it
+  // drives (Chromecast shares the IR/RF delay and speed).
   const int repeatRowH = 48;
-  lv_obj_t *repeatCard = makeOmoteCard(content, y, 3 * repeatRowH + 2);
+  makeStormySection(content, "Hold to repeat", y);
+  y += 20;
+  lv_obj_t *repeatHint = makeLabel(content,
+    "Holding a button keeps sending its command. Choose which outputs repeat.",
+    12, y, &lv_font_montserrat_12, textSecondary());
+  lv_obj_set_width(repeatHint, 216);
+  lv_label_set_long_mode(repeatHint, LV_LABEL_LONG_WRAP);
+  y += 36;
+
+  lv_obj_t *repeatCard = makeOmoteCard(content, y, 4 * repeatRowH + 3);
   makeOmoteRow(repeatCard, "IR",
-               irRepeatEnabled ? "Repeat while held" : "Send once per press",
+               irRepeatEnabled ? "TVs, receivers, projector" : "Send once per press",
                0, repeatRowH, &irRepeatEnabled);
   makeOmoteDivider(repeatCard, repeatRowH);
-  makeOmoteRow(repeatCard, "Chromecast",
-               chromecastRepeatEnabled ? "Repeat taps while held" : "Hold key until released",
-               repeatRowH + 1, repeatRowH, &chromecastRepeatEnabled);
-  makeOmoteDivider(repeatCard, 2 * repeatRowH + 1);
   makeOmoteRow(repeatCard, "RF",
-               rfRepeatEnabled ? "Repeat while held" : "Send once per press",
-               2 * repeatRowH + 2, repeatRowH, &rfRepeatEnabled);
-  y += 3 * repeatRowH + 2 + 12;
-
-  if (irRepeatEnabled || chromecastRepeatEnabled || rfRepeatEnabled) {
-    lv_obj_t *timingCard = makeOmoteCard(content, y, 2 * 50 + 2);
-    makeButtonTimingSlider("Delay before repeat", 8, BUTTON_REPEAT_DELAY_MIN_MS,
-      BUTTON_REPEAT_DELAY_MAX_MS, physicalRepeatDelayMs, 0, timingCard, 14, 196, true);
-    makeOmoteDivider(timingCard, 8 + 41 + 4);
-    makeButtonTimingSlider("Repeat speed", 58, BUTTON_REPEAT_RATE_MIN_HZ,
-      BUTTON_REPEAT_RATE_MAX_HZ, physicalRepeatRateHz, 1, timingCard, 14, 196, true);
-    y += 2 * 50 + 2 + 12;
-  }
-
+               rfRepeatEnabled ? "Screen, shades" : "Send once per press",
+               repeatRowH + 1, repeatRowH, &rfRepeatEnabled);
+  makeOmoteDivider(repeatCard, 2 * repeatRowH + 1);
+  makeOmoteRow(repeatCard, "Chromecast",
+               chromecastRepeatEnabled ? "Sends repeated taps" : "Hold key until released",
+               2 * repeatRowH + 2, repeatRowH, &chromecastRepeatEnabled);
+  makeOmoteDivider(repeatCard, 3 * repeatRowH + 2);
   // Network commands: each button opts in with "Repeat while held", and a
   // device or button may carry its own timing (both set in WebConfig).
-  lv_obj_t *networkCard = makeOmoteCard(content, y, repeatRowH + 2);
-  makeOmoteRow(networkCard, "Home Assistant",
-               networkRepeatEnabled ? "Also Homebridge, MQTT" : "Send once per press",
-               0, repeatRowH, &networkRepeatEnabled);
-  y += repeatRowH + 2 + 12;
+  makeOmoteRow(repeatCard, "Home Assistant",
+               networkRepeatEnabled ? "Also Homebridge and MQTT" : "Send once per press",
+               3 * repeatRowH + 3, repeatRowH, &networkRepeatEnabled);
+  y += 4 * repeatRowH + 3 + 12;
 
-  if (networkRepeatEnabled) {
-    lv_obj_t *networkTiming = makeOmoteCard(content, y, 2 * 50 + 2);
-    makeButtonTimingSlider("HA delay", 8, NET_REPEAT_DELAY_MIN_MS,
-      NET_REPEAT_DELAY_MAX_MS, networkRepeatDelayMs, 3, networkTiming, 14, 196, true);
-    makeOmoteDivider(networkTiming, 8 + 41 + 4);
-    makeButtonTimingSlider("HA repeat every", 58, NET_REPEAT_INTERVAL_MIN_MS,
-      NET_REPEAT_INTERVAL_MAX_MS, networkRepeatIntervalMs, 4, networkTiming, 14, 196, true);
-    y += 2 * 50 + 2 + 12;
+  // Timing cards: a muted heading, then two sliders 50px apart.
+  const int timingHeadH = 20;
+  const int timingCardH = timingHeadH + 2 * 50 + 2;
+  if (irRepeatEnabled || chromecastRepeatEnabled || rfRepeatEnabled) {
+    lv_obj_t *timingCard = makeOmoteCard(content, y, timingCardH);
+    makeLabel(timingCard, "IR, RF and Chromecast timing", 14, 8,
+              &lv_font_montserrat_12, textSecondary());
+    makeButtonTimingSlider("Wait before repeating", timingHeadH + 8,
+      BUTTON_REPEAT_DELAY_MIN_MS, BUTTON_REPEAT_DELAY_MAX_MS,
+      physicalRepeatDelayMs, 0, timingCard, 14, 196, true);
+    makeOmoteDivider(timingCard, timingHeadH + 8 + 41 + 4);
+    makeButtonTimingSlider("Repeat speed", timingHeadH + 58, BUTTON_REPEAT_RATE_MIN_HZ,
+      BUTTON_REPEAT_RATE_MAX_HZ, physicalRepeatRateHz, 1, timingCard, 14, 196, true);
+    y += timingCardH + 12;
   }
 
+  if (networkRepeatEnabled) {
+    lv_obj_t *networkTiming = makeOmoteCard(content, y, timingCardH);
+    makeLabel(networkTiming, "Home Assistant timing", 14, 8,
+              &lv_font_montserrat_12, textSecondary());
+    makeButtonTimingSlider("Wait before repeating", timingHeadH + 8,
+      NET_REPEAT_DELAY_MIN_MS, NET_REPEAT_DELAY_MAX_MS,
+      networkRepeatDelayMs, 3, networkTiming, 14, 196, true);
+    makeOmoteDivider(networkTiming, timingHeadH + 8 + 41 + 4);
+    makeButtonTimingSlider("Send again every", timingHeadH + 58,
+      NET_REPEAT_INTERVAL_MIN_MS, NET_REPEAT_INTERVAL_MAX_MS,
+      networkRepeatIntervalMs, 4, networkTiming, 14, 196, true);
+    y += timingCardH + 12;
+  }
+
+  makeStormySection(content, "Testing", y);
+  y += 20;
   lv_obj_t *testCard = makeOmoteCard(content, y, 48);
-  makeOmoteRow(testCard, "Test Button", "No commands are sent", 0, 48, &buttonTestActive);
+  makeOmoteRow(testCard, "Test button", "No commands are sent", 0, 48, &buttonTestActive);
   y += 48 + 12;
 
   buttonTestPanel = lv_obj_create(content);

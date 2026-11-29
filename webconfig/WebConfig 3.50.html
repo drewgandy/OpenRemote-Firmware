@@ -619,6 +619,8 @@
 .repeatTimingRow label{min-width:0}
 .settingsGroupBox .repeatTimingRow{padding:0 16px}
 .settingsGroupBox .repeatSettingsNote{padding:6px 16px 16px}
+.settingsGroupBox .repeatIntro{padding:0 16px 6px}
+.settingsGroupBox .repeatGroupLabel{display:block;padding:6px 16px 6px}
 .repeatTimingRow .textInput{width:100%;box-sizing:border-box}
 .repeatLink{justify-self:start;border:0;background:none;padding:2px 0;color:#6cb6ff;font:inherit;font-size:13px;font-weight:900;text-align:left;cursor:pointer}
 .repeatOffNote{color:#ffc46b}
@@ -4774,16 +4776,18 @@
           <div class="settingsSection">
             <div class="settingsGroupBox">
               <div class="settingsGroupTitle">Hold to repeat</div>
+              <div class="settingHint repeatIntro">Holding a button keeps sending its command. IR, RF and Chromecast are switched on the remote under Settings → Buttons.</div>
               <div class="settingRow">
                 <div>
-                  <div class="settingName">Home Assistant, Homebridge &amp; MQTT</div>
-                  <div class="settingHint">Repeat while held, for buttons that have it turned on. IR, RF and Bluetooth are set on the remote under Settings → Buttons.</div>
+                  <div class="settingName">Home Assistant</div>
+                  <div class="settingHint">Also Homebridge and MQTT. Applies to buttons with “Repeat while held” on.</div>
                 </div>
                 <label class="switch"><input type="checkbox" id="netRepeatEnabled" checked><span></span></label>
               </div>
+              <span class="fieldLabel repeatGroupLabel">Home Assistant timing</span>
               <div class="repeatTimingRow">
-                <label><span class="fieldLabel">Delay before repeat (ms)</span><input class="textInput" id="netRepeatDelay" type="number" min="100" max="2000" step="10" value="500"></label>
-                <label><span class="fieldLabel">Repeat every (ms)</span><input class="textInput" id="netRepeatInterval" type="number" min="100" max="2000" step="10" value="300"></label>
+                <label><span class="fieldLabel">Wait before repeating (ms)</span><input class="textInput" id="netRepeatDelay" type="number" min="100" max="2000" step="10" value="500"></label>
+                <label><span class="fieldLabel">Send again every (ms)</span><input class="textInput" id="netRepeatInterval" type="number" min="100" max="2000" step="10" value="300"></label>
               </div>
               <div class="settingHint repeatSettingsNote">A device or a single button can use its own timing. A send that takes longer than the interval slows the repeat down.</div>
             </div>
@@ -5483,8 +5487,8 @@
             <label class="repeatChoice"><input type="radio" name="physicalTimingMode" id="physicalTimingInherit" value="inherit" checked><span id="physicalTimingInheritText">Use system settings</span></label>
             <label class="repeatChoice"><input type="radio" name="physicalTimingMode" id="physicalTimingCustom" value="custom"><span>Custom for this page</span></label>
             <div class="repeatTimingRow" id="physicalTimingFields" hidden>
-              <label><span class="fieldLabel">Delay before repeat (ms)</span><input class="textInput" id="physicalTimingDelay" type="number" min="100" max="2000" step="10"></label>
-              <label><span class="fieldLabel">Repeat every (ms)</span><input class="textInput" id="physicalTimingInterval" type="number" min="100" max="2000" step="10"></label>
+              <label><span class="fieldLabel">Wait before repeating (ms)</span><input class="textInput" id="physicalTimingDelay" type="number" min="100" max="2000" step="10"></label>
+              <label><span class="fieldLabel">Send again every (ms)</span><input class="textInput" id="physicalTimingInterval" type="number" min="100" max="2000" step="10"></label>
             </div>
             <button class="repeatLink" id="physicalDeviceRepeatLink" type="button">Edit device repeat settings →</button>
             <div class="settingHint repeatOffNote" id="physicalRepeatOffNote" hidden>Repeat for Home Assistant, Homebridge and MQTT is switched off in Settings, so this button sends once.</div>
@@ -5513,8 +5517,8 @@
           <label class="repeatChoice"><input type="radio" name="deviceRepeatMode" id="deviceRepeatInherit" value="inherit" checked><span id="deviceRepeatInheritText">Use system settings</span></label>
           <label class="repeatChoice"><input type="radio" name="deviceRepeatMode" id="deviceRepeatCustom" value="custom"><span>Override for this device</span></label>
           <div class="repeatTimingRow" id="deviceRepeatFields" hidden>
-            <label><span class="fieldLabel">Delay before repeat (ms)</span><input class="textInput" id="deviceRepeatDelay" type="number" min="100" max="2000" step="10"></label>
-            <label><span class="fieldLabel">Repeat every (ms)</span><input class="textInput" id="deviceRepeatInterval" type="number" min="100" max="2000" step="10"></label>
+            <label><span class="fieldLabel">Wait before repeating (ms)</span><input class="textInput" id="deviceRepeatDelay" type="number" min="100" max="2000" step="10"></label>
+            <label><span class="fieldLabel">Send again every (ms)</span><input class="textInput" id="deviceRepeatInterval" type="number" min="100" max="2000" step="10"></label>
           </div>
         </div>
         <div class="learnActions">
