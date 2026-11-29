@@ -9071,7 +9071,10 @@ enum WidgetKind : uint8_t {
   /* Now Playing: a pinned media player and a pinned volume source, both from
      Home Assistant (now_playing_widget.h). Outside WIDGET_KIND_COUNT because it
      has no wallpaper or custom-widget element yet; kinds are stored by name. */
-  WIDGET_NOWPLAYING = 6
+  WIDGET_NOWPLAYING = 6,
+  /* Covers: shades and blinds (covers_widget.h). Named widgets, like Now
+     Playing, and outside WIDGET_KIND_COUNT for the same reason. */
+  WIDGET_COVERS = 7
 };
 
 static const int WIDGET_TILE_WIDTH = 224;
@@ -11224,6 +11227,9 @@ bool pageFlickHandled = false;
 int8_t pageFlickPending = 0;
 void startPageTransition(uint8_t target);
 
+// Marks a covers position bar, which is dragged sideways like a slider.
+static const lv_obj_flag_t COVERS_SIDEWAYS_FLAG = LV_OBJ_FLAG_USER_1;
+
 // True when the current touch began on a control that is dragged sideways -
 // a slider, arc, roller, switch or dropdown, or anything inside one. Neither
 // the Settings back swipe nor a page flick may take such a touch. Read from
@@ -11235,7 +11241,8 @@ bool touchStartedOnSidewaysControl() {
   for (uint8_t depth = 0; obj && depth < 4; depth++) {
     if (lv_obj_check_type(obj, &lv_slider_class) || lv_obj_check_type(obj, &lv_arc_class) ||
         lv_obj_check_type(obj, &lv_roller_class) || lv_obj_check_type(obj, &lv_switch_class) ||
-        lv_obj_check_type(obj, &lv_dropdown_class)) return true;
+        lv_obj_check_type(obj, &lv_dropdown_class) ||
+        lv_obj_has_flag(obj, COVERS_SIDEWAYS_FLAG)) return true;
     obj = lv_obj_get_parent(obj);
   }
   return false;
@@ -19428,6 +19435,10 @@ bool pollHomeAssistantEntity(const char *entityId) {
 bool nowPlayingPollWanted();
 void pollNowPlaying(uint32_t now);
 void nowPlayingNoteCommand(const DeviceCommand &command, bool sent);
+/* covers_widget.h, likewise. */
+bool coversPollWanted();
+void pollCovers(uint32_t now);
+void coversNoteCommand(const DeviceCommand &command, bool sent);
 
 /* Brings the station up for direct Home Assistant reads, or says it could not. */
 /*
@@ -19475,14 +19486,16 @@ bool holdHomeAssistantRadio(uint32_t now) {
   not worth the radio, and the remote cannot hold a socket open the way a
   mains powered dock can.
 
-  The Now Playing widget needs attributes the dock does not relay yet (title,
-  position, volume, inputs), so while it - or its volume pop-up - is on
-  screen it is read directly in either case.
+  The Now Playing and Covers widgets need attributes the dock does not relay
+  yet (title, position, volume, inputs), so while one - or the volume pop-up -
+  is on screen it is read directly in either case.
 */
 void serviceHomeAssistantLive(uint32_t now) {
   // A Now Playing widget may read Homebridge with no Home Assistant at all.
   bool haReady = homeAssistantConfigured();
-  bool richWanted = nowPlayingPollWanted();
+  bool playingWanted = nowPlayingPollWanted();
+  bool coversWanted = coversPollWanted();
+  bool richWanted = playingWanted || coversWanted;
   if (!haReady && !richWanted) {
     releaseHomeAssistantRadio();
     return;
@@ -19516,7 +19529,12 @@ void serviceHomeAssistantLive(uint32_t now) {
   if (richWanted && (WiFi.status() == WL_CONNECTED || !haPollNextMs ||
                      (int32_t)(now - haPollNextMs) >= 0)) {
     if (!holdHomeAssistantRadio(now)) return;
-    pollNowPlaying(now);
+    // One background reader between them, so they take turns at going first.
+    static bool coversFirst = false;
+    coversFirst = !coversFirst;
+    if (coversWanted && coversFirst) pollCovers(now);
+    if (playingWanted) pollNowPlaying(now);
+    if (coversWanted && !coversFirst) pollCovers(now);
   }
   if (!count) return;
 
@@ -19953,10 +19971,12 @@ bool transmitLocalIrCommand(const DeviceCommand &command) {
 bool transmitIrCommandUnnoted(const DeviceCommand &command);
 
 /* Every command, of every kind, goes through here - so the Now Playing
-   widget sees each one that reaches its player or receiver. */
+   widget sees each one that reaches its player or receiver, and the Covers
+   widget each one that moves a cover. */
 bool transmitIrCommand(const DeviceCommand &command) {
   bool sent = transmitIrCommandUnnoted(command);
   nowPlayingNoteCommand(command, sent);
+  coversNoteCommand(command, sent);
   return sent;
 }
 
@@ -20183,6 +20203,7 @@ uint8_t widgetKindFromName(const char *name) {
   if (strcmp(name, "battery") == 0) return WIDGET_BATTERY;
   if (strcmp(name, "power") == 0) return WIDGET_POWER;
   if (strcmp(name, "nowPlaying") == 0) return WIDGET_NOWPLAYING;
+  if (strcmp(name, "covers") == 0) return WIDGET_COVERS;
   return WIDGET_MEDIA;
 }
 
@@ -20215,6 +20236,7 @@ const char *widgetKindName(uint8_t kind) {
   if (kind == WIDGET_BATTERY) return "battery";
   if (kind == WIDGET_POWER) return "power";
   if (kind == WIDGET_NOWPLAYING) return "nowPlaying";
+  if (kind == WIDGET_COVERS) return "covers";
   return "media";
 }
 
@@ -20244,9 +20266,11 @@ uint8_t findCustomWidgetIndex(const char *id) {
 */
 uint8_t npSetupIndexById(const char *id);
 void loadNowPlayingSettings(JsonObjectConst widgets);
+uint8_t cvSetupIndexById(const char *id);
+void loadCoversSettings(JsonObjectConst widgets);
 
 void parseWidgetItem(JsonObjectConst item, uint8_t &kind, uint8_t &custom, uint8_t &rows) {
-  // "slim" and "large" from every build; "3" to "5" for Now Playing.
+  // "slim" and "large" from every build; "3" to "5" for Now Playing and Covers.
   const char *size = item["size"] | "large";
   rows = strcmp(size, "slim") == 0 ? 1 : (size[0] >= '3' && size[0] <= '5' && !size[1])
        ? (uint8_t)(size[0] - '0') : 2;
@@ -20258,10 +20282,14 @@ void parseWidgetItem(JsonObjectConst item, uint8_t &kind, uint8_t &custom, uint8
   } else {
     kind = widgetKindFromName(name);
   }
-  // Only Now Playing has faces taller than two rows so far.
-  if (kind != WIDGET_NOWPLAYING && rows > 2) rows = 2;
+  // Only Now Playing and Covers have faces taller than two rows so far.
+  if (kind != WIDGET_NOWPLAYING && kind != WIDGET_COVERS && rows > 2) rows = 2;
   // Which named Now Playing widget, carried in `custom` like a custom widget's index.
   if (kind == WIDGET_NOWPLAYING) custom = npSetupIndexById(item["nowPlaying"] | "");
+  if (kind == WIDGET_COVERS) {
+    custom = cvSetupIndexById(item["covers"] | "");
+    if (rows == 3) rows = 2;   // there is no three-row face
+  }
 }
 
 // Element numbers match the library kinds, so a library widget "shows" itself.
@@ -20536,8 +20564,10 @@ static RepeatTiming repeatTimingFromJson(JsonVariantConst source) {
 }
 
 void loadRuntimeModel(JsonDocument &doc) {
-  // Named Now Playing widgets first: the pages below refer to them by id.
+  // Named Now Playing and Covers widgets first: the pages below refer to
+  // them by id.
   loadNowPlayingSettings(doc["widgets"].as<JsonObjectConst>());
+  loadCoversSettings(doc["widgets"].as<JsonObjectConst>());
   activitySequenceActive = false;
   activitySequenceMacro = -1;
   // Runtime indexes point into arrays that are about to be rebuilt. Returning
@@ -24547,7 +24577,8 @@ bool convertWebBackupToRuntime(JsonDocument &backup, String &error) {
         target.set(row);
         target.remove("kind");
       } else if (strcmp(kind, "weather") == 0 || strcmp(kind, "battery") == 0 ||
-                 strcmp(kind, "media") == 0 || strcmp(kind, "power") == 0) {
+                 strcmp(kind, "media") == 0 || strcmp(kind, "power") == 0 ||
+                 strcmp(kind, "nowPlaying") == 0 || strcmp(kind, "covers") == 0) {
         JsonObject target = runtimeWidgets[kind].to<JsonObject>();
         target.set(row);
         target.remove("kind");
@@ -24762,7 +24793,8 @@ bool restoreCategoryBackup(JsonDocument &backup, String &error) {
         destination.remove("kind");
         merged++;
       } else if (strcmp(kind, "weather") == 0 || strcmp(kind, "battery") == 0 ||
-                 strcmp(kind, "media") == 0) {
+                 strcmp(kind, "media") == 0 || strcmp(kind, "nowPlaying") == 0 ||
+                 strcmp(kind, "covers") == 0) {
         JsonObject destination = settings[kind].to<JsonObject>();
         destination.set(item);
         destination.remove("kind");
@@ -24960,6 +24992,14 @@ bool createLcdFullBackup(String &createdName, String &error) {
   JsonObjectConst runtimeWidgets = runtime["widgets"].as<JsonObjectConst>();
   const char *widgetKinds[] = {"weather", "battery", "media", "power"};
   for (const char *kind : widgetKinds) {
+    JsonObject row = widgetRows.add<JsonObject>();
+    row.set(runtimeWidgets[kind]);
+    row["kind"] = kind;
+  }
+  // The named widgets, where any have been set up.
+  const char *namedKinds[] = {"nowPlaying", "covers"};
+  for (const char *kind : namedKinds) {
+    if (!runtimeWidgets[kind].is<JsonObjectConst>()) continue;
     JsonObject row = widgetRows.add<JsonObject>();
     row.set(runtimeWidgets[kind]);
     row["kind"] = kind;
@@ -40437,6 +40477,7 @@ extern "C" {
 }
 
 struct NowPlayingUi;
+struct CoversUi;
 
 struct WidgetInstance {
   lv_obj_t *card;
@@ -40476,6 +40517,7 @@ struct WidgetInstance {
   lv_obj_t *iconPercent;   // the level inside the battery cell, when enabled
   PowerWidgetUi *power;    // a power face's graph and labels
   NowPlayingUi *nowPlayingUi;   // a Now Playing face's labels and keys
+  CoversUi *coversUi;           // a Covers face's shades and keys
 };
 
 // A page of custom widgets holds up to three live elements per widget, plus a
@@ -41393,6 +41435,7 @@ void buildWidgetBatteryFace(WidgetInstance &instance, lv_obj_t *parent,
 
 void mediaArtFileForUrl(const char *url, char *out, size_t outSize);
 #include "now_playing_widget.h"
+#include "covers_widget.h"
 
 /* ------------------------------------------------------ custom widgets *
    A custom widget is up to three elements sharing one tile. One element on
@@ -42195,6 +42238,14 @@ uint8_t buildWidgetContents(lv_obj_t *card, uint8_t kind, uint8_t custom, int wi
     instances[0].custom = custom;
     return 1;
   }
+  if (kind == WIDGET_COVERS) {
+    if (!capacity) return 0;
+    initWidgetInstance(instances[0], card, kind, width, height, expanded);
+    // For Covers too, `custom` carries which named widget this is.
+    instances[0].coversUi = buildCoversFace(card, width, height, expanded, custom);
+    instances[0].custom = custom;
+    return 1;
+  }
   uint8_t elements[CUSTOM_WIDGET_MAX_ELEMENTS];
   uint8_t count = widgetElementsFor(kind, custom, elements);
   if (count > capacity) count = capacity;
@@ -42271,6 +42322,10 @@ void refreshWidgetInstance(WidgetInstance &instance) {
 
   if (instance.kind == WIDGET_NOWPLAYING) {
     refreshNowPlayingUi(instance.nowPlayingUi);
+    return;
+  }
+  if (instance.kind == WIDGET_COVERS) {
+    refreshCoversUi(instance.coversUi);
     return;
   }
 
@@ -42645,8 +42700,9 @@ void openWidgetFullScreen(lv_obj_t *sourceTile, uint8_t kind, uint8_t custom) {
     refreshWidgetInstance(widgetExpandedInstances[i]);
   }
 
-  // Now Playing fills the whole view with keys and marks its close with an X.
-  if (kind != WIDGET_NOWPLAYING) {
+  // Now Playing and Covers fill the whole view with keys and mark their close
+  // with an X.
+  if (kind != WIDGET_NOWPLAYING && kind != WIDGET_COVERS) {
     makeWidgetLabel(widgetExpandedOverlay, "Tap to close", 0, finalHeight - 24,
                     &lv_font_montserrat_10, widgetMutedColour(), finalWidth,
                     LV_TEXT_ALIGN_CENTER);
@@ -42719,9 +42775,9 @@ void makeWidgetTile(uint8_t slot, uint8_t kind, uint8_t custom, uint8_t rows, in
   lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_flag(card, LV_OBJ_FLAG_GESTURE_BUBBLE);
-  // A Now Playing widget of four or five rows already is the expanded view,
-  // keys and all, so a tap between its keys opens nothing.
-  if (!(kind == WIDGET_NOWPLAYING && rows >= 4)) {
+  // A Now Playing or Covers widget of four or five rows already is the
+  // expanded view, keys and all, so a tap between its keys opens nothing.
+  if (!((kind == WIDGET_NOWPLAYING || kind == WIDGET_COVERS) && rows >= 4)) {
     lv_obj_add_event_cb(card, widgetTileEvent, LV_EVENT_CLICKED,
                         (void *)(((uintptr_t)custom << 8) | kind));
   }
@@ -46508,6 +46564,7 @@ void loop() {
   serviceSettingsBatteryCard(now);
   if (!displaySleeping) LOOP_TIMED("serviceWidgets", serviceWidgets(now));
   LOOP_TIMED("serviceNowPlaying", serviceNowPlaying(now));
+  LOOP_TIMED("serviceCovers", serviceCovers(now));
   LOOP_TIMED("serviceMediaTarget", serviceMediaTarget(now));
   LOOP_TIMED("serviceMediaRadio", serviceMediaRadio(now));
   LOOP_TIMED("serviceWeatherWidget", serviceWeatherWidget(now));

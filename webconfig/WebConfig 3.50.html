@@ -3384,6 +3384,31 @@
 .npHalfSource{font-size:13px;color:var(--muted);line-height:1.4}
 .npHalf details{border-top:1px solid var(--line);padding-top:10px}
 .npHalf summary{cursor:pointer;font-weight:800;font-size:13px}
+.cvHeadButtons{display:flex;gap:8px}
+.cvNote{font-size:13px;color:var(--muted);line-height:1.4;margin:0 0 14px}
+.wgCovers{display:flex;flex-direction:column;gap:calc(4px * var(--wgScale));padding:calc(6px * var(--wgScale)) calc(7px * var(--wgScale))!important;min-width:0}
+.wgCovers b{font-size:calc(14px * var(--wgScale));font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.wgCovers small{font-size:calc(10px * var(--wgScale));color:rgba(255,255,255,.62);white-space:nowrap}
+.wgCvLine{display:flex;align-items:center;gap:calc(3px * var(--wgScale));flex:1 1 0;min-height:0;min-width:0}
+.wgCvList .wgCvLine+.wgCvLine{border-top:1px solid rgba(255,255,255,.18)}
+.wgCvText{display:grid;flex:1 1 auto;min-width:0}
+.wgCvKeys{display:flex;gap:calc(5px * var(--wgScale));flex:1 1 auto;min-height:0}
+.wgCovers i{font-style:normal;display:flex;align-items:center;justify-content:center;background:rgba(36,48,63,.9);
+  border-radius:calc(6px * var(--wgScale));font-size:calc(11px * var(--wgScale));color:#c9d4e0}
+.wgCvLine i{flex:0 0 calc(36px * var(--wgScale));align-self:center;height:calc(32px * var(--wgScale))}
+.wgCvKeys i{flex:1 1 0}
+.wgCvHead{display:flex;justify-content:space-between;align-items:baseline;gap:calc(6px * var(--wgScale))}
+.wgCvBar{position:relative;flex:0 0 calc(10px * var(--wgScale));margin:calc(4px * var(--wgScale)) calc(4px * var(--wgScale));border-radius:999px;background:rgba(255,255,255,.2)}
+.wgCvBar u{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:#5aa9ff}
+.wgCvBar s{position:absolute;top:calc(-4px * var(--wgScale));bottom:calc(-4px * var(--wgScale));width:calc(12px * var(--wgScale));margin-left:calc(-8px * var(--wgScale));border-radius:calc(4px * var(--wgScale));background:#fff}
+.wgCvWindows{display:flex;gap:calc(5px * var(--wgScale));flex:1 1 auto;min-height:0}
+.wgCvColumn{display:flex;flex-direction:column;align-items:center;gap:calc(3px * var(--wgScale));flex:1 1 0;min-width:0}
+.wgCvColumn b{font-size:calc(12px * var(--wgScale));max-width:100%}
+.wgCvWindow{position:relative;flex:1 1 auto;width:100%;max-width:calc(58px * var(--wgScale));border:1px solid rgba(255,255,255,.3);border-radius:calc(6px * var(--wgScale));background:#35557a;overflow:hidden}
+.wgCvSingle .wgCvWindow{max-width:calc(112px * var(--wgScale))}
+.wgCvWindow u{position:absolute;left:2px;right:2px;top:2px;min-height:3px;border-bottom:3px solid #fff;border-radius:3px;background:#c9bea8}
+.wgCvWindows+.wgCvKeys{flex:0 0 calc(34px * var(--wgScale))}
+.wgCvEmpty{align-items:center;justify-content:center;text-align:center}
 .npKeyGrid{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:8px 12px;align-items:center;margin-top:10px}
 .npKeyGrid span{font-size:13px;color:var(--muted)}
 .npKeyGrid select,.npMqttGrid input{padding:8px 10px;font-size:14px;border-radius:10px}
@@ -5439,9 +5464,9 @@
               <select class="textInput" id="canvasWidgetSize">
                 <option value="large">Large &mdash; three columns, two rows</option>
                 <option value="slim">Slim &mdash; three columns, one row</option>
-                <option value="3" data-tall>3 rows</option>
-                <option value="4" data-tall>4 rows &mdash; keys on the widget</option>
-                <option value="5" data-tall>5 rows &mdash; the whole screen, keys on the widget</option>
+                <option value="3" data-tall="nowPlaying">3 rows</option>
+                <option value="4" data-tall="nowPlaying covers">4 rows &mdash; keys on the widget</option>
+                <option value="5" data-tall="nowPlaying covers">5 rows &mdash; the whole screen, keys on the widget</option>
               </select>
             </label>
             <div class="settingRow" id="canvasWidgetAutoHideWrap" style="display:none"><div><div class="settingName">Auto hiding</div><div class="settingHint">Takes no rows while nothing is playing, so everything below moves up. When media starts, the widget grows into place and pushes the rows below back down. The designer always shows it at full size.</div></div><label class="switch"><input type="checkbox" id="canvasWidgetAutoHide"><span></span></label></div>
@@ -6310,6 +6335,39 @@
 
       <details class="card widgetLibraryCard">
         <summary class="widgetCardHead">
+          <div class="widgetPreview" data-widget-preview="covers"></div>
+          <div>
+            <div class="sectionTitle">Widget</div>
+            <h2>Covers</h2>
+            <p>Shades and blinds. Make one named widget per group (&ldquo;Kitchen&rdquo;, &ldquo;Deck Shades&rdquo;) and place it on any page. One or two rows move all its covers together; four or five rows control each one.</p>
+            <div class="widgetUsage" id="widgetUsageCovers">Not on any page yet</div>
+          </div>
+        </summary>
+        <div class="widgetCardBody">
+          <div class="npSetupBar">
+            <label><span class="fieldLabel">Named widget</span><select class="textInput" id="widgetCoversSetup"></select></label>
+            <button type="button" class="deviceSmallBtn" id="widgetCoversNew">New</button>
+            <button type="button" class="deviceSmallBtn danger" id="widgetCoversDelete">Delete</button>
+          </div>
+          <label><span class="fieldLabel">Name</span><input class="textInput" id="widgetCoversName" maxlength="30" placeholder="Deck Shades"></label>
+          <div id="widgetCoversList"></div>
+          <label>
+            <span class="fieldLabel">Layout on 4 and 5 rows</span>
+            <select class="textInput" id="widgetCoversLayout">
+              <option value="windows">Windows &mdash; side by side, drag a shade to move it</option>
+              <option value="list">List &mdash; a line of keys for each</option>
+            </select>
+            <div class="settingHint" id="widgetCoversLayoutHint"></div>
+          </label>
+          <div class="settingRow">
+            <div><div class="settingName">&ldquo;All&rdquo; line in the list</div><div class="settingHint">A first line that moves every cover in this widget. The Windows layout always has its All keys.</div></div>
+            <label class="switch"><input type="checkbox" id="widgetCoversShowAll" checked><span></span></label>
+          </div>
+        </div>
+      </details>
+
+      <details class="card widgetLibraryCard">
+        <summary class="widgetCardHead">
           <div class="widgetPreview" data-widget-preview="media"></div>
           <div>
             <div class="sectionTitle">Widget</div>
@@ -6686,7 +6744,10 @@
      different players, which is decided by the page each one sits on, not
      by settings duplicated into every copy.
    * ------------------------------------------------------------------ */
-  var WIDGET_KINDS=["weather","battery","media","power","nowPlaying"];
+  var WIDGET_KINDS=["weather","battery","media","power","nowPlaying","covers"];
+  /* Limits of the Covers widget, matching covers_widget.h. */
+  var CV_MAX_SETUPS=8, CV_MAX_COVERS=6, CV_MAX_WINDOWS=4;
+  var CV_KEYS=[["open","Open"],["stop","Stop"],["close","Close"]];
   var POWER_RANGES=["1m","5m","10m","60m","6h","12h","1d","3d","7d"];
   var POWER_RANGE_LABELS={"1m":"1 min","5m":"5 min","10m":"10 min","60m":"1 hour","6h":"6 hours","12h":"12 hours",
                           "1d":"1 day","3d":"3 days","7d":"1 week"};
@@ -6710,7 +6771,9 @@
       power:{background:"theme",range:"60m",colours:defaultPowerColours()},
       /* Must match npSettings in the remote's now_playing_widget.h. */
       /* Named widgets; each must match npDefaultSetup() in now_playing_widget.h. */
-      nowPlaying:{background:"theme",setups:[defaultNowPlayingSetup("np1","Now Playing")]}
+      nowPlaying:{background:"theme",setups:[defaultNowPlayingSetup("np1","Now Playing")]},
+      /* Named widgets, read by loadCoversSettings() in covers_widget.h. */
+      covers:{background:"theme",setups:[defaultCoversSetup("cv1","Covers")]}
     };
   }
 
@@ -6827,6 +6890,15 @@
       seenIds[setup.id]=true;
       return setup;
     });
+    var cv=raw.covers && typeof raw.covers==="object" ? raw.covers : {};
+    var rawCovers=Array.isArray(cv.setups) && cv.setups.length ? cv.setups : [{}];
+    var seenCoverIds={};
+    out.covers.setups=rawCovers.slice(0,CV_MAX_SETUPS).map(function(raw,index){
+      var setup=normaliseCoversSetup(raw,index);
+      while(seenCoverIds[setup.id]) setup.id=setup.id+"x";
+      seenCoverIds[setup.id]=true;
+      return setup;
+    });
     return out;
   }
 
@@ -6844,6 +6916,7 @@
     if(kind==="battery") return "Battery";
     if(kind==="power") return "Power";
     if(kind==="nowPlaying") return "Now Playing";
+    if(kind==="covers") return "Covers";
     return "Media";
   }
 
@@ -7131,6 +7204,7 @@
     }
 
     if(kind==="nowPlaying") return nowPlayingTileMarkup(tileClass,style,data);
+    if(kind==="covers") return coversTileMarkup(tileClass,style,data);
 
     var showMediaArt=widgetSettings.media.artwork && !!data.artwork;
     var artStyle=showMediaArt ? ' style="background-image:url('+data.artwork+')"' : "";
@@ -7632,6 +7706,411 @@
     '</div>';
   }
 
+  /* ------------------------------------------------------------------
+     Covers: shades and blinds. Named widgets, like Now Playing, each
+     listing up to six covers. What resolveCoversSettings() fills in is
+     read by cvLoadCover() in the remote's covers_widget.h.
+   * ------------------------------------------------------------------ */
+  var CV_KEY_PATTERNS={
+    open:[/^(open|up|raise)$/i,/\b(open|raise|up)\b/i],
+    stop:[/^(stop|halt|pause|my)$/i,/\b(stop|halt|my)\b/i],
+    close:[/^(close|down|lower)$/i,/\b(close|lower|down)\b/i]
+  };
+
+  function defaultCover(){
+    return {device:"",label:"",name:"",battery:"",keyChoice:{},source:"none",entity:"",keys:{device:""}};
+  }
+  function defaultCoversSetup(id,name){
+    return {id:id,name:name,layout:"windows",showAll:true,covers:[defaultCover()]};
+  }
+  function coverText(value,length){
+    return typeof value==="string" ? value.trim().slice(0,length) : "";
+  }
+  function normaliseCover(raw){
+    var cover=defaultCover();
+    raw=raw && typeof raw==="object" ? raw : {};
+    cover.device=coverText(raw.device,47);
+    cover.label=coverText(raw.label,30);
+    cover.name=coverText(raw.name,30);
+    cover.battery=coverText(raw.battery,63);
+    cover.source=["homeassistant","commands"].indexOf(raw.source)>=0 ? raw.source : "none";
+    cover.entity=coverText(raw.entity,63);
+    var choice=raw.keyChoice && typeof raw.keyChoice==="object" ? raw.keyChoice : {};
+    var keys=raw.keys && typeof raw.keys==="object" ? raw.keys : {};
+    cover.keys={device:coverText(keys.device,47)};
+    CV_KEYS.forEach(function(key){
+      if(typeof choice[key[0]]==="string") cover.keyChoice[key[0]]=choice[key[0]].slice(0,47);
+      if(typeof keys[key[0]]==="string") cover.keys[key[0]]=keys[key[0]].slice(0,47);
+    });
+    return cover;
+  }
+  function normaliseCoversSetup(raw,index){
+    raw=raw && typeof raw==="object" ? raw : {};
+    var id=typeof raw.id==="string" && /^[A-Za-z0-9_-]{1,23}$/.test(raw.id) ? raw.id : "cv"+(index+1);
+    var setup=defaultCoversSetup(id,coverText(raw.name,30) || (index ? "Covers "+(index+1) : "Covers"));
+    setup.layout=raw.layout==="list" ? "list" : "windows";
+    setup.showAll=raw.showAll!==false;
+    setup.covers=(Array.isArray(raw.covers) ? raw.covers : []).slice(0,CV_MAX_COVERS).map(normaliseCover);
+    if(!setup.covers.length) setup.covers=[defaultCover()];
+    return setup;
+  }
+
+  /* The named widget being edited in the library card. */
+  var cvSelectedSetupId="";
+  function coversSetups(){
+    var cv=widgetSettings && widgetSettings.covers;
+    if(!cv) return [];
+    if(!Array.isArray(cv.setups) || !cv.setups.length) cv.setups=[defaultCoversSetup("cv1","Covers")];
+    return cv.setups;
+  }
+  function coversSetupById(id){
+    var setups=coversSetups();
+    return setups.find(function(setup){return setup.id===id;}) || setups[0];
+  }
+  function currentCoversSetup(){
+    var setup=coversSetupById(cvSelectedSetupId);
+    cvSelectedSetupId=setup ? setup.id : "";
+    return setup;
+  }
+  function newCoversSetupId(){
+    var used={};
+    coversSetups().forEach(function(setup){used[setup.id]=true;});
+    for(var n=1;n<99;n++) if(!used["cv"+n]) return "cv"+n;
+    return "cv"+Date.now().toString(36).slice(-6);
+  }
+  /* Pages a named widget sits on. */
+  function coversSetupUsage(id){
+    var first=coversSetups()[0];
+    var count=0;
+    everyItemCollection().forEach(function(items){
+      items.forEach(function(item){
+        if(isWidgetItem(item) && item.widget==="covers" && ((item.covers||first.id)===id)) count++;
+      });
+    });
+    return count;
+  }
+
+  /* The Home Assistant cover entity behind a device, or "". */
+  function coverEntityOf(dev){
+    if(!dev || inferredTransport(dev)!=="homeassistant") return "";
+    var entity=nowPlayingSourceFor(dev,"media").entity || "";
+    return /^cover\./.test(entity) ? entity : "";
+  }
+  function coversGuessKey(dev,key){
+    var commands=dev && Array.isArray(dev.commands) ? dev.commands : [];
+    var patterns=CV_KEY_PATTERNS[key];
+    for(var p=0;p<patterns.length;p++){
+      var found=commands.find(function(c){return c && c.id && patterns[p].test(String(c.name||c.label||"").trim());});
+      if(found) return found.id;
+    }
+    return "";
+  }
+  /* The start every device name in a widget shares, up to a separator -
+     "Deck Shade - " of "Deck Shade - Left" and "Deck Shade - Right" - which
+     the narrow columns can do without. */
+  function coversSharedPrefix(setup){
+    var names=setup.covers.map(function(cover){
+      var dev=nowPlayingDevice(cover.device);
+      return dev ? String(dev.name||"") : "";
+    }).filter(Boolean);
+    if(names.length<2) return "";
+    var match=names[0].match(/^(.*?(?:\s[-–—|]\s|:\s))/);
+    if(!match) return "";
+    var prefix=match[1];
+    return names.every(function(name){return name.indexOf(prefix)===0 && name.length>prefix.length;}) ? prefix : "";
+  }
+  function resolveCover(cover,prefix){
+    var dev=nowPlayingDevice(cover.device);
+    if(!dev){
+      // A device not found (yet) keeps what was worked out for it before.
+      if(!cover.device){ cover.source="none"; cover.entity=""; cover.name=""; cover.keys={device:""}; }
+      return;
+    }
+    var entity=coverEntityOf(dev);
+    if(entity){
+      cover.source="homeassistant";
+      cover.entity=entity;
+      cover.keys={device:""};
+    }else{
+      var keys={device:dev.id}, mapped=false;
+      CV_KEYS.forEach(function(key){
+        var choice=cover.keyChoice[key[0]];
+        var id=choice===undefined || choice==="auto" ? coversGuessKey(dev,key[0]) : choice;
+        if(id && !(dev.commands||[]).some(function(c){return c && c.id===id;})) id="";
+        keys[key[0]]=id;
+        if(id) mapped=true;
+      });
+      cover.source=mapped ? "commands" : "none";
+      cover.entity="";
+      cover.keys=keys;
+    }
+    var base=String(dev.name||"");
+    if(prefix && base.indexOf(prefix)===0) base=base.slice(prefix.length);
+    cover.name=(cover.label || base || "Cover").slice(0,30);
+  }
+  function resolveCoversSetup(setup){
+    var prefix=coversSharedPrefix(setup);
+    setup.covers.forEach(function(cover){ resolveCover(cover,prefix); });
+  }
+  function resolveCoversSettings(){
+    if(!widgetSettings || !widgetSettings.covers) return;
+    coversSetups().forEach(resolveCoversSetup);
+  }
+  function coverChosen(cover){
+    return !!(cover && (cover.device || cover.entity));
+  }
+  /* Windows needs Home Assistant covers, four at most. */
+  function coversDrawnAsList(setup){
+    var chosen=setup.covers.filter(coverChosen);
+    return chosen.length>1 && (setup.layout==="list" || chosen.length>CV_MAX_WINDOWS ||
+      chosen.some(function(cover){return cover.source!=="homeassistant";}));
+  }
+
+  function renderCoverBox(box,setup,cover,index){
+    var devices=(Array.isArray(addedDevices)?addedDevices:[]).filter(Boolean);
+    var dev=nowPlayingDevice(cover.device);
+    var esc=escapeWidgetText;
+    var option=function(d){
+      return '<option value="'+esc(d.id)+'"'+(d.id===cover.device?' selected':'')+'>'+esc(d.name)+'</option>';
+    };
+    var covers=devices.filter(function(d){return coverEntityOf(d);});
+    var others=devices.filter(function(d){return !coverEntityOf(d);});
+    var html='<div class="npHalfHead"><h3>Cover '+(index+1)+'</h3><div class="cvHeadButtons">'+
+      (index ? '<button type="button" class="deviceSmallBtn" data-cv="up">Move up</button>' : '')+
+      (setup.covers.length>1 ? '<button type="button" class="deviceSmallBtn" data-cv="remove">Remove</button>' : '')+
+      '</div></div>'+
+      '<select class="textInput" data-cv="device"><option value="">Choose a device</option>'+
+      (covers.length ? '<optgroup label="Home Assistant covers">'+covers.map(option).join("")+'</optgroup>' : '')+
+      (others.length ? '<optgroup label="Other devices (open, stop and close commands)">'+others.map(option).join("")+'</optgroup>' : '')+
+      '</select>';
+    if(!covers.length && !cover.device) html+='<div class="npHalfSource">Home Assistant covers appear here once added as devices: Devices &rsaquo; Home Assistant, then pick the cover entities.</div>';
+    if(dev){
+      var entity=coverEntityOf(dev);
+      html+='<div class="npHalfSource">'+(entity
+        ? 'Home Assistant ('+esc(entity)+'): position, movement, and open, stop, close and position keys.'
+        : 'No position comes back from this device, so it gets open, stop and close keys only, and a widget holding it is drawn as a list.')+'</div>';
+      if(!entity){
+        html+='<div class="npKeyGrid">'+CV_KEYS.map(function(key){
+          var choice=cover.keyChoice[key[0]];
+          var guess=(dev.commands||[]).find(function(c){return c && c.id===coversGuessKey(dev,key[0]);});
+          return '<span>'+key[1]+'</span><select class="textInput" data-cv-key="'+key[0]+'">'+
+            '<option value="auto"'+(choice===undefined?' selected':'')+'>Automatic ('+(guess ? esc(guess.name||guess.label||guess.id) : 'nothing found')+')</option>'+
+            '<option value=""'+(choice===""?' selected':'')+'>None</option>'+
+            (dev.commands||[]).filter(function(c){return c && c.id;}).map(function(c){
+              return '<option value="'+esc(c.id)+'"'+(c.id===choice?' selected':'')+'>'+esc(c.name||c.label||c.id)+'</option>';
+            }).join("")+'</select>';
+        }).join("")+'</div>';
+      }
+    }else if(cover.entity){
+      html+='<div class="npHalfSource">Home Assistant entity '+esc(cover.entity)+' (its device is no longer saved).</div>';
+    }
+    if(coverChosen(cover)){
+      var shown=(function(){
+        var copy=normaliseCover(cover);
+        copy.label="";
+        resolveCover(copy,coversSharedPrefix(setup));
+        return copy.name;
+      })();
+      html+='<label><span class="fieldLabel">Name shown</span><input class="textInput" data-cv="label" maxlength="30" placeholder="'+esc(shown)+'" value="'+esc(cover.label)+'"></label>'+
+        '<label><span class="fieldLabel">Low-battery sensor (optional)</span><input class="textInput" data-cv="battery" maxlength="63" autocapitalize="none" spellcheck="false" placeholder="binary_sensor.deck_shade_battery" value="'+esc(cover.battery)+'">'+
+        '<div class="settingHint">A Home Assistant entity. A battery icon appears when a binary sensor is on, or a battery level reads 20% or less.</div></label>';
+    }
+    box.innerHTML=html;
+  }
+
+  /* The selected widget's covers, left to right. Left alone while the user
+     is typing in it. */
+  function renderCoversEditor(){
+    var list=document.getElementById("widgetCoversList");
+    if(!list || list.contains(document.activeElement)) return;
+    var setup=currentCoversSetup();
+    resolveCoversSetup(setup);
+    list.innerHTML="";
+    setup.covers.forEach(function(cover,index){
+      var box=document.createElement("div");
+      box.className="npHalf";
+      box.setAttribute("data-cv-cover",String(index));
+      list.appendChild(box);
+      renderCoverBox(box,setup,cover,index);
+    });
+    if(setup.covers.length<CV_MAX_COVERS && coverChosen(setup.covers[setup.covers.length-1])){
+      var add=document.createElement("button");
+      add.type="button";
+      add.className="deviceSmallBtn npAddSource";
+      add.setAttribute("data-cv","add");
+      add.textContent="+ Add a cover";
+      list.appendChild(add);
+    }
+  }
+
+  function renderCoversCard(){
+    var setup=currentCoversSetup();
+    if(!setup) return;
+    var select=document.getElementById("widgetCoversSetup");
+    if(select && document.activeElement!==select){
+      select.innerHTML=coversSetups().map(function(other){
+        var used=coversSetupUsage(other.id);
+        return '<option value="'+escapeWidgetText(other.id)+'"'+(other.id===setup.id?' selected':'')+'>'+
+          escapeWidgetText(other.name)+(used ? " ("+used+" page"+(used===1?"":"s")+")" : "")+'</option>';
+      }).join("");
+    }
+    var name=document.getElementById("widgetCoversName");
+    if(name && document.activeElement!==name) name.value=setup.name;
+    renderCoversEditor();
+    var layout=document.getElementById("widgetCoversLayout");
+    if(layout) layout.value=setup.layout;
+    var showAll=document.getElementById("widgetCoversShowAll");
+    if(showAll) showAll.checked=setup.showAll;
+    var hint=document.getElementById("widgetCoversLayoutHint");
+    if(hint){
+      hint.textContent=(setup.layout==="windows" && coversDrawnAsList(setup)
+        ? "This widget will be drawn as a list: Windows needs Home Assistant covers, four at most."
+        : setup.layout==="windows" ? "Windows shows the covers in the order above, left to right."
+        : "The list follows the order above.")+" Tap a name on the remote to open that cover alone.";
+    }
+  }
+
+  function bindCoversEditor(){
+    var list=document.getElementById("widgetCoversList");
+    var changed=function(){ resolveCoversSettings(); widgetSettingsChanged(); };
+    var coverAt=function(el){
+      var box=el.closest("[data-cv-cover]");
+      if(!box) return null;
+      var index=Number(box.getAttribute("data-cv-cover"));
+      var setup=currentCoversSetup();
+      return setup.covers[index] ? {setup:setup,cover:setup.covers[index],index:index} : null;
+    };
+    if(list){
+      list.addEventListener("change",function(e){
+        var el=e.target;
+        var at=coverAt(el);
+        if(!at) return;
+        var cover=at.cover, role=el.getAttribute("data-cv");
+        if(role==="device"){
+          cover.device=el.value; cover.keyChoice={}; cover.label=""; cover.battery="";
+          cover.source="none"; cover.entity=""; cover.name=""; cover.keys={device:""};
+        }else if(role==="label") cover.label=el.value.trim().slice(0,30);
+        else if(role==="battery") cover.battery=el.value.trim().toLowerCase().slice(0,63);
+        else if(el.hasAttribute("data-cv-key")){
+          var key=el.getAttribute("data-cv-key");
+          if(el.value==="auto") delete cover.keyChoice[key]; else cover.keyChoice[key]=el.value;
+        }else return;
+        // Let the editor redraw once focus leaves it.
+        if(el.tagName==="SELECT") el.blur();
+        changed();
+      },false);
+      list.addEventListener("click",function(e){
+        var el=e.target;
+        if(!el || !el.getAttribute || el.tagName!=="BUTTON") return;
+        var role=el.getAttribute("data-cv");
+        var setup=currentCoversSetup();
+        if(role==="add"){
+          if(setup.covers.length<CV_MAX_COVERS) setup.covers.push(defaultCover());
+        }else{
+          var at=coverAt(el);
+          if(!at) return;
+          if(role==="remove" && setup.covers.length>1) setup.covers.splice(at.index,1);
+          else if(role==="up" && at.index>0) setup.covers.splice(at.index-1,0,setup.covers.splice(at.index,1)[0]);
+          else return;
+        }
+        el.blur();
+        changed();
+      },false);
+    }
+    var select=document.getElementById("widgetCoversSetup");
+    if(select) select.addEventListener("change",function(){
+      cvSelectedSetupId=select.value;
+      select.blur();
+      renderWidgetLibrary();
+    },false);
+    var name=document.getElementById("widgetCoversName");
+    if(name) name.addEventListener("change",function(){
+      var setup=currentCoversSetup();
+      setup.name=name.value.trim().slice(0,30) || setup.name;
+      name.value=setup.name;
+      widgetSettingsChanged();
+    },false);
+    var create=document.getElementById("widgetCoversNew");
+    if(create) create.addEventListener("click",function(){
+      var setups=coversSetups();
+      if(setups.length>=CV_MAX_SETUPS){ window.alert("Eight named Covers widgets is the most the remote keeps."); return; }
+      var setup=defaultCoversSetup(newCoversSetupId(),"Covers "+(setups.length+1));
+      setups.push(setup);
+      cvSelectedSetupId=setup.id;
+      widgetSettingsChanged();
+      var input=document.getElementById("widgetCoversName");
+      if(input){ input.focus(); input.select(); }
+    },false);
+    var remove=document.getElementById("widgetCoversDelete");
+    if(remove) remove.addEventListener("click",function(){
+      var setups=coversSetups();
+      var setup=currentCoversSetup();
+      if(setups.length<=1){ window.alert("Keep at least one Covers widget. Remove its covers instead."); return; }
+      var used=coversSetupUsage(setup.id);
+      var fallback=setups.find(function(other){return other.id!==setup.id;});
+      if(!window.confirm("Delete “"+setup.name+"”?"+(used ? " It is on "+used+" page"+(used===1?"":"s")+", which will show “"+fallback.name+"” instead." : ""))) return;
+      everyItemCollection().forEach(function(items){
+        items.forEach(function(item){
+          if(isWidgetItem(item) && item.widget==="covers" && (item.covers||setups[0].id)===setup.id) item.covers=fallback.id;
+        });
+      });
+      widgetSettings.covers.setups=setups.filter(function(other){return other.id!==setup.id;});
+      cvSelectedSetupId=fallback.id;
+      widgetSettingsChanged();
+      if(typeof renderCurrentPage==="function") renderCurrentPage();
+    },false);
+  }
+
+  /* A sample face: the remote fills in the real positions. */
+  function coversTileMarkup(tileClass,style,data){
+    var setup=data && data.setupId ? coversSetupById(data.setupId) : currentCoversSetup();
+    var esc=escapeWidgetText;
+    var rows=(data && data.rows) || (data && data.slim ? 1 : 2);
+    var cls='wgTile wgCovers'+tileClass;
+    var prefix=coversSharedPrefix(setup);
+    var covers=setup.covers.filter(coverChosen).map(function(cover){
+      var copy=normaliseCover(cover);
+      resolveCover(copy,prefix);
+      return copy;
+    });
+    if(!covers.length) return '<div class="'+cls+' wgCvEmpty"'+style+'><b>'+esc(setup.name)+'</b><small>Choose the covers in the widget library</small></div>';
+    var up='<i>&#9650;</i>', stop='<i>&#9632;</i>', down='<i>&#9660;</i>';
+    var reports=covers.some(function(cover){return cover.source==="homeassistant";});
+    var samples=[100,100,60,0,100,40];
+    var stateText=function(position,narrow){
+      return position>=98 ? "Open" : position<=2 ? "Closed" : position+(narrow ? "%" : "% open");
+    };
+    var line=function(title,state){
+      return '<div class="wgCvLine"><div class="wgCvText"><b>'+esc(title)+'</b>'+(state ? '<small>'+state+'</small>' : '')+'</div>'+up+stop+down+'</div>';
+    };
+    if(rows<=1) return '<div class="'+cls+'"'+style+'>'+line(setup.name,reports ? "Open" : "")+'</div>';
+    if(rows===2){
+      return '<div class="'+cls+'"'+style+'><div class="wgCvHead"><b>'+esc(setup.name)+'</b>'+(reports ? '<small>60% open</small>' : '')+'</div>'+
+        (reports ? '<div class="wgCvBar"><u style="width:60%"></u><s style="left:60%"></s></div>' : '')+
+        '<div class="wgCvKeys">'+up+stop+down+'</div></div>';
+    }
+    if(coversDrawnAsList(setup)){
+      var lines=covers.map(function(cover,i){
+        return line(cover.name,cover.source==="homeassistant" ? stateText(samples[i]) : "");
+      });
+      if(setup.showAll) lines.unshift(line("All",reports ? "Mixed" : ""));
+      var fits=rows>=5 ? 6 : 5;
+      return '<div class="'+cls+' wgCvList"'+style+'>'+lines.slice(0,fits).join("")+'</div>';
+    }
+    var single=covers.length===1;
+    if(single && covers[0].source!=="homeassistant"){
+      return '<div class="'+cls+'"'+style+'><b style="text-align:center">'+esc(covers[0].name)+'</b>'+
+        '<div class="wgCvKeys" style="flex-direction:column">'+up+stop+down+'</div></div>';
+    }
+    return '<div class="'+cls+(single ? ' wgCvSingle' : '')+'"'+style+'>'+
+      (single ? '<b style="text-align:center">'+esc(covers[0].name)+'</b>' : '')+
+      '<div class="wgCvWindows">'+covers.map(function(cover,i){
+        return '<div class="wgCvColumn">'+(single ? '' : '<b>'+esc(cover.name)+'</b>')+
+          '<div class="wgCvWindow"><u style="height:'+(100-samples[i])+'%"></u></div><small>'+stateText(samples[i],covers.length>2)+'</small></div>';
+      }).join("")+'</div>'+
+      '<div class="wgCvKeys">'+[["&#9650;"],["&#9632;"],["&#9660;"]].map(function(k){return '<i>'+k[0]+(single ? '' : '&nbsp;All')+'</i>';}).join("")+'</div></div>';
+  }
+
   /* The wallpaper and content panel for a background id, as widgetTileMarkup draws them. */
   function widgetBackgroundLook(backgroundId,s){
     var wallpaper=backgroundId && backgroundId!=="theme" ? widgetWallpaperById(backgroundId) : null;
@@ -7756,6 +8235,7 @@
     if(item && item.widget==="custom") return customWidgetTileMarkup(customWidgetById(item.customId),scale,slim);
     var kind=widgetKindOf(item);
     if(kind==="nowPlaying") return widgetTileMarkup(kind,scale,{slim:slim,rows:widgetItemRows(item),setupId:item.nowPlaying});
+    if(kind==="covers") return widgetTileMarkup(kind,scale,{slim:slim,rows:widgetItemRows(item),setupId:item.covers});
     if(!slim) return widgetTileMarkup(kind,scale,{});
     return customWidgetTileMarkup({elements:[kind],background:widgetSettings[kind] ? widgetSettings[kind].background : "theme"},scale,true);
   }
@@ -7776,7 +8256,7 @@
   }
 
   function countWidgetUsage(){
-    var counts={weather:0,battery:0,media:0,power:0,nowPlaying:0};
+    var counts={weather:0,battery:0,media:0,power:0,nowPlaying:0,covers:0};
     everyItemCollection().forEach(function(items){
       items.forEach(function(item){
         if(isWidgetItem(item) && item.widget!=="custom") counts[widgetKindOf(item)]++;
@@ -7787,7 +8267,7 @@
 
   function totalWidgetCount(){
     var counts=countWidgetUsage();
-    return counts.weather+counts.battery+counts.media+counts.power+counts.nowPlaying;
+    return counts.weather+counts.battery+counts.media+counts.power+counts.nowPlaying+counts.covers;
   }
 
   function setWidgetStatus(id,message,kind){
@@ -7934,6 +8414,7 @@
     if(npPopup) npPopup.checked=np.volumePopup;
     var npArtwork=document.getElementById("widgetNowPlayingArtwork");
     if(npArtwork) npArtwork.checked=np.artwork;
+    renderCoversCard();
     renderCustomWidgetLibrary();
   }
 
@@ -8160,6 +8641,9 @@
     bindSwitch("widgetMediaArtwork",function(v){ widgetSettings.media.artwork=v; });
     bindNowPlayingEditor();
     bindNowPlayingSetupBar();
+    bindCoversEditor();
+    bindSelect("widgetCoversLayout",function(v){ currentCoversSetup().layout=v==="list" ? "list" : "windows"; });
+    bindSwitch("widgetCoversShowAll",function(v){ currentCoversSetup().showAll=v; });
     bindSwitch("widgetNowPlayingHideLabel",function(v){ currentNowPlayingSetup().hideAudioLabel=v; });
     bindSwitch("widgetNowPlayingAllowInput",function(v){ currentNowPlayingSetup().allowInput=v; });
     bindSwitch("widgetNowPlayingAllowSoundMode",function(v){ currentNowPlayingSetup().allowSoundMode=v; });
@@ -10234,6 +10718,7 @@
   function buildRuntimePayload(){
     pruneOrphanDeviceReferences();
     resolveNowPlayingSettings();
+    resolveCoversSettings();
     (Array.isArray(addedDevices)?addedDevices:[]).forEach(ensureSmartPhysicalBindings);
     var activitiesPage=(Array.isArray(pages)?pages:[]).find(function(page){return page && page.pageType==="activities";});
     var themeRecords=(Array.isArray(defaultThemes)?defaultThemes:[]).concat(Array.isArray(customThemes)?customThemes:[]);
@@ -15628,13 +16113,19 @@
     return item && item.type==="spacer";
   }
 
-  /* Grid rows a widget covers: 1 slim, 2 large, and 3 to 5 for Now Playing,
-     the only widget with faces that tall. Matches parseWidgetItem() on the remote. */
+  /* Grid rows a widget covers: 1 slim, 2 large, 3 to 5 for Now Playing and 4
+     or 5 for Covers. Matches parseWidgetItem() on the remote. */
   function widgetItemRows(item){
     if(!item) return 2;
     if(item.size==="slim") return 1;
-    if(/^[345]$/.test(String(item.size)) && item.widget==="nowPlaying") return Number(item.size);
+    if(widgetTakesRows(item.widget,item.size)) return Number(item.size);
     return 2;
+  }
+
+  /* Whether a widget has a face `size` rows tall, beyond slim and large. */
+  function widgetTakesRows(widget,size){
+    if(widget==="nowPlaying") return /^[345]$/.test(String(size));
+    return widget==="covers" && /^[45]$/.test(String(size));
   }
 
   function gridSlotUnits(item){
@@ -16354,6 +16845,7 @@
         widgetSel.value=item.widget==="custom" && customWidgetById(item.customId)
           ? "custom:"+item.customId
           : item.widget==="nowPlaying" ? "nowPlaying:"+nowPlayingSetupById(item.nowPlaying).id
+          : item.widget==="covers" ? "covers:"+coversSetupById(item.covers).id
           : widgetKindOf(item);
       }
       var widgetSizeSel=document.getElementById("canvasWidgetSize");
@@ -16387,6 +16879,15 @@
       npGroup.appendChild(option);
     });
     select.appendChild(npGroup);
+    var cvGroup=document.createElement("optgroup");
+    cvGroup.label="Covers";
+    coversSetups().forEach(function(setup){
+      var option=document.createElement("option");
+      option.value="covers:"+setup.id;
+      option.textContent=setup.name+" — Covers";
+      cvGroup.appendChild(option);
+    });
+    select.appendChild(cvGroup);
     if(customWidgets.length){
       var group=document.createElement("optgroup");
       group.label="Your widgets";
@@ -16410,10 +16911,13 @@
     }else if(value==="nowPlaying" || value.indexOf("nowPlaying:")===0){
       item.widget="nowPlaying";
       item.nowPlaying=nowPlayingSetupById(value.slice(11)).id;
+    }else if(value==="covers" || value.indexOf("covers:")===0){
+      item.widget="covers";
+      item.covers=coversSetupById(value.slice(7)).id;
     }else{
       item.widget=WIDGET_KINDS.indexOf(value)>=0 ? value : "media";
     }
-    if(/^[345]$/.test(String(size)) && item.widget==="nowPlaying") item.size=String(size);
+    if(widgetTakesRows(item.widget,size)) item.size=String(size);
     if(autoHide && widgetItemIsMediaOnly(item)) item.autoHide=true;
     return item;
   }
@@ -16421,20 +16925,22 @@
   function canvasWidgetDefaultName(value){
     var custom=String(value || "").indexOf("custom:")===0 ? customWidgetById(String(value).slice(7)) : null;
     if(String(value || "").indexOf("nowPlaying")===0) return nowPlayingSetupById(String(value).slice(11)).name;
+    if(String(value || "").indexOf("covers")===0) return coversSetupById(String(value).slice(7)).name;
     return custom ? custom.name : widgetKindLabel(value);
   }
 
-  /* 3 to 5 rows are offered for Now Playing only. */
+  /* The taller sizes are offered only to the widgets that have them. */
   function updateCanvasWidgetSizeOptions(){
     var select=document.getElementById("canvasWidgetSelect");
     var sizeSel=document.getElementById("canvasWidgetSize");
     if(!select || !sizeSel) return;
-    var tall=String(select.value).indexOf("nowPlaying")===0;
+    var widget=String(select.value).split(":")[0];
     sizeSel.querySelectorAll("option[data-tall]").forEach(function(option){
-      option.hidden=!tall;
-      option.disabled=!tall;
+      var has=widgetTakesRows(widget,option.value);
+      option.hidden=!has;
+      option.disabled=!has;
     });
-    if(!tall && /^[345]$/.test(sizeSel.value)) sizeSel.value="large";
+    if(/^[345]$/.test(sizeSel.value) && !widgetTakesRows(widget,sizeSel.value)) sizeSel.value="large";
   }
 
   function renderCanvasWidgetPreview(){
@@ -16607,6 +17113,7 @@
       if(chosenWidget.autoHide) item.autoHide=true; else delete item.autoHide;
       if(chosenWidget.customId) item.customId=chosenWidget.customId; else delete item.customId;
       if(chosenWidget.nowPlaying) item.nowPlaying=chosenWidget.nowPlaying; else delete item.nowPlaying;
+      if(chosenWidget.covers) item.covers=chosenWidget.covers; else delete item.covers;
       /* A widget draws its own face, so none of the tile decoration applies. */
       delete item.iconSrc;
       delete item.iconName;

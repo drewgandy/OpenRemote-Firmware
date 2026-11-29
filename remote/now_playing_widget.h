@@ -748,6 +748,9 @@ static bool npFetchStart(const char *entityId) {
 
 static void npPickShown();
 
+/* covers_widget.h reads through the same task. */
+void coversHaResult(const char *entity, int status, const String &response, const String &error);
+
 /* Takes a finished read and fills every state that reads that entity. */
 static void npFetchCollect() {
   if (npFetchState == NP_FETCH_BUSY) {
@@ -776,6 +779,7 @@ static void npFetchCollect() {
     Serial.printf("Now Playing: reading %s took %lu ms (%s, RSSI %d)\n", entity,
                   (unsigned long)took, status > 0 ? "answered" : error.c_str(), (int)WiFi.RSSI());
   }
+  coversHaResult(entity, status, body, error);
   if (!npStorageReady()) return;
   bool logged = false;
   uint8_t keep = npCurIndex;
