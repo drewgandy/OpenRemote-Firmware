@@ -11503,6 +11503,9 @@ void renderClockCityPage();
 void styleDebugDropdown(lv_obj_t *dropdown);
 void renderDisplayPage();
 void renderButtonsPage();
+// The device page list, further down with renderDevicePage().
+bool serviceDevicePageSource(uint32_t now);
+void devicePageSourceNoteCommand(const DeviceCommand &command);
 void renderDebugPage();
 void renderDockPage();
 void espNowTxPowerDropdownEvent(lv_event_t *e);
@@ -19410,10 +19413,6 @@ bool pollHomeAssistantEntity(const char *entityId) {
   setLiveState(entityId, state);
   return true;
 }
-
-/* The device page list, further down with renderDevicePage(). */
-bool serviceDevicePageSource(uint32_t now);
-void devicePageSourceNoteCommand(const DeviceCommand &command);
 
 /* now_playing_widget.h, which sits with the other widgets further down. */
 bool nowPlayingPollWanted();
