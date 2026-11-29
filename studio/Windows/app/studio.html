@@ -351,13 +351,15 @@ input:focus,textarea:focus{border-color:rgba(47,140,255,.8); box-shadow:0 0 0 3p
             <div class="setupSteps">
               <div class="setupStep"><span class="stepNumber">1</span><div><b>Update Firmware</b><small>Installs a firmware <b>.bin</b> over USB and <b>keeps every setting</b> - saved Wi-Fi, Bluetooth pairings, devices, activities and display options all survive. Use this when WebConfig cannot be reached to do it wirelessly. This is not Set Up a New Remote: that writes a blank board from scratch and erases the lot.</small></div><button id="recoveryFirmwareBtn" class="primary setupAction" style="padding:12px 16px" onclick="document.getElementById('recoveryFirmwareFile').click()">Choose Firmware</button></div>
               <input type="file" id="recoveryFirmwareFile" accept=".bin" hidden onchange="flashFirmwareOverUsb(this)">
-              <div class="setupStep"><span class="stepNumber">2</span><div><b>Install WebConfig</b><small>Writes a WebConfig .html to the SD card as <b>www/index.html</b>. Use this when a WebConfig installed incompletely - the remote's own web page cannot replace itself once it is broken.</small></div><button id="webConfigUsbBtn" class="primary setupAction" style="padding:12px 16px" onclick="document.getElementById('webConfigUsbFile').click()">Choose WebConfig</button></div>
-              <div class="setupStep"><span class="stepNumber">3</span><div><b>Prepare SD Card</b><small>Creates any missing folders and installs WebConfig, Default icons and Default themes onto the card inside the remote. Existing files are skipped and your data is left alone. Choose a firmware and WebConfig on Remote Config first. Useful if setup step 3 could not finish - for example the card had to be reformatted to FAT32 on a computer.</small></div><button id="recoveryPrepareSd" class="primary setupAction" style="padding:12px 16px" onclick="prepareRemoteSdCard(recoveryPortValue(),true)">Prepare over USB</button></div>
-              <div class="setupStep"><span class="stepNumber">4</span><div><b>Load Backup</b><small>Copies an OpenRemote backup to <b>/backups</b> on the card and applies it straight away, while the remote shows its progress on screen. Full backups replace the configuration; single-category exports (devices, learned, activities, macros, icons, themes) and WebConfig's per-device learned <b>.ir</b> exports merge into it, leaving everything else alone. Anything unrecognised is rejected before sending.</small></div><button id="recoveryLoadBackupBtn" class="secondary setupAction" onclick="document.getElementById('recoveryBackupFile').click()">Choose Backup</button></div>
+              <div class="setupStep"><span class="stepNumber">2</span><div><b>Expand to 16 MB</b><small>For a remote with <b>16 MB</b> of flash still on the older 8 MB layout. Installs a firmware <b>.bin</b> together with the 16 MB partition table, which grows each app slot from 3.19 MB to 4.69 MB. Settings, saved Wi-Fi and Bluetooth pairings are kept: Studio backs them up first and puts them back if anything changed. An 8 MB remote is left alone.</small></div><button id="recoveryExpandBtn" class="secondary setupAction" onclick="document.getElementById('recoveryExpandFile').click()">Choose Firmware</button></div>
+              <input type="file" id="recoveryExpandFile" accept=".bin" hidden onchange="expandFlashOverUsb(this)">
+              <div class="setupStep"><span class="stepNumber">3</span><div><b>Install WebConfig</b><small>Writes a WebConfig .html to the SD card as <b>www/index.html</b>. Use this when a WebConfig installed incompletely - the remote's own web page cannot replace itself once it is broken.</small></div><button id="webConfigUsbBtn" class="primary setupAction" style="padding:12px 16px" onclick="document.getElementById('webConfigUsbFile').click()">Choose WebConfig</button></div>
+              <div class="setupStep"><span class="stepNumber">4</span><div><b>Prepare SD Card</b><small>Creates any missing folders and installs WebConfig, Default icons and Default themes onto the card inside the remote. Existing files are skipped and your data is left alone. Choose a firmware and WebConfig on Remote Config first. Useful if setup step 3 could not finish - for example the card had to be reformatted to FAT32 on a computer.</small></div><button id="recoveryPrepareSd" class="primary setupAction" style="padding:12px 16px" onclick="prepareRemoteSdCard(recoveryPortValue(),true)">Prepare over USB</button></div>
+              <div class="setupStep"><span class="stepNumber">5</span><div><b>Load Backup</b><small>Copies an OpenRemote backup to <b>/backups</b> on the card and applies it straight away, while the remote shows its progress on screen. Full backups replace the configuration; single-category exports (devices, learned, activities, macros, icons, themes) and WebConfig's per-device learned <b>.ir</b> exports merge into it, leaving everything else alone. Anything unrecognised is rejected before sending.</small></div><button id="recoveryLoadBackupBtn" class="secondary setupAction" onclick="document.getElementById('recoveryBackupFile').click()">Choose Backup</button></div>
               <input type="file" id="recoveryBackupFile" accept=".json,.ir,application/json" hidden onchange="loadBackupOverUsb(this)">
-              <div class="setupStep"><span class="stepNumber">5</span><div><b>Load .IR File</b><small>Copies a Flipper-format <b>.ir</b> signals file straight into <b>/devices</b>, where the remote picks it up as a device. You are warned before overwriting a file of the same name. A WebConfig-exported learned device is OpenRemote JSON rather than a Flipper file, so it is sent to <b>/backups</b> and applied instead - either slot accepts either kind.</small></div><button id="recoveryLoadIrBtn" class="secondary setupAction" onclick="document.getElementById('recoveryIrFile').click()">Choose .IR File</button></div>
+              <div class="setupStep"><span class="stepNumber">6</span><div><b>Load .IR File</b><small>Copies a Flipper-format <b>.ir</b> signals file straight into <b>/devices</b>, where the remote picks it up as a device. You are warned before overwriting a file of the same name. A WebConfig-exported learned device is OpenRemote JSON rather than a Flipper file, so it is sent to <b>/backups</b> and applied instead - either slot accepts either kind.</small></div><button id="recoveryLoadIrBtn" class="secondary setupAction" onclick="document.getElementById('recoveryIrFile').click()">Choose .IR File</button></div>
               <input type="file" id="recoveryIrFile" accept=".ir,.json,application/json" hidden onchange="loadIrFileOverUsb(this)">
-              <div class="setupStep"><span class="stepNumber">6</span><div><b>Restore Factory Settings</b><small>Erases devices, activities, macros, custom icons and themes, saved Wi-Fi and settings from the SD card, then rebuilds the empty folders. WebConfig, firmware, SD backups and the Default libraries are kept. The remote restarts afterwards.</small></div><button id="recoveryResetBtn" class="secondary setupAction" onclick="factoryResetOverUsb()">Erase User Data</button></div>
+              <div class="setupStep"><span class="stepNumber">7</span><div><b>Restore Factory Settings</b><small>Erases devices, activities, macros, custom icons and themes, saved Wi-Fi and settings from the SD card, then rebuilds the empty folders. WebConfig, firmware, SD backups and the Default libraries are kept. The remote restarts afterwards.</small></div><button id="recoveryResetBtn" class="secondary setupAction" onclick="factoryResetOverUsb()">Erase User Data</button></div>
             </div>
             <input type="file" id="webConfigUsbFile" accept=".html,.htm" hidden onchange="installWebConfigOverUsb(this)">
             <div class="setupProgress">
@@ -1002,14 +1004,37 @@ async function flashFirmwareOverUsb(input){
   var port=recoveryPortValue();
   if(!port){ setViewMessage('recovery',"Choose the remote's USB serial port above first.",'err'); return; }
   if(!confirm('Install '+file.name+' on the remote?\n\nSettings, saved Wi-Fi and Bluetooth pairings are kept - only the firmware is replaced.\n\nClose Arduino Serial Monitor first.')) return;
-  var btn=document.getElementById('recoveryFirmwareBtn');
+  /* 2.88.1: a 16 MB remote still on the 8 MB layout is offered the expand
+     here, so it does not depend on someone finding the Recovery button. If
+     the check cannot run, the plain install goes ahead and does its own. */
+  var endpoint='/usb/flash-firmware';
+  setViewMessage('recovery','Checking the remote\'s flash…');
+  try{
+    var info=await fetch('/usb/partition-info',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({port:port})}).then(r=>r.json());
+    if(info&&info.ok&&info.expandable&&confirm('This remote has 16 MB of flash but is still on the 8 MB layout.\n\nExpand to 16 MB now? Each app slot grows from 3.19 MB to 4.69 MB. Settings are backed up first and kept.\n\nOK = expand and install\nCancel = install firmware only'))
+      endpoint='/usb/expand-flash';
+  }catch(e){}
+  return startRecoveryFlash(file,port,endpoint,'recoveryFirmwareBtn');
+}
+async function expandFlashOverUsb(input){
+  var file=input.files&&input.files[0];
+  input.value='';
+  if(!file) return;
+  var port=recoveryPortValue();
+  if(!port){ setViewMessage('recovery',"Choose the remote's USB serial port above first.",'err'); return; }
+  if(!confirm('Expand this remote to the 16 MB layout and install '+file.name+'?\n\nSettings, saved Wi-Fi and Bluetooth pairings are backed up first and kept. A remote with 8 MB of flash, or one already on the 16 MB layout, is left unchanged.\n\nKeep the USB cable connected until it finishes. Close Arduino Serial Monitor first.')) return;
+  return startRecoveryFlash(file,port,'/usb/expand-flash','recoveryExpandBtn');
+}
+async function startRecoveryFlash(file,port,endpoint,buttonId){
+  var btn=document.getElementById(buttonId);
   btn.disabled=true;
   setupBusy=false; setupSummaryShown=false;
   try{ setSetupBusy(true); }catch(e){ setupBusy=true; }
   renderJobProgress('recovery',{progress:0,status:'Reading firmware…',log:[]});
   try{
     var buffer=await file.arrayBuffer();
-    var res=await fetch('/usb/flash-firmware?port='+encodeURIComponent(port),{
+    var res=await fetch(endpoint+'?port='+encodeURIComponent(port),{
       method:'POST',headers:{'Content-Type':'application/octet-stream'},body:buffer
     }).then(r=>r.json());
     if(!res.ok){

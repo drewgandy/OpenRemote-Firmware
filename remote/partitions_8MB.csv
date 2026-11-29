@@ -1,0 +1,11 @@
+# Name,   Type, SubType, Offset,  Size, Flags
+# 8 MB layout - the table every remote shipped with before 6.12.3. Studio
+# writes it to boards with 8 MB of flash. Firmware must stay under the app slot
+# size here (0x330000 = 3,342,336 bytes) to install on those boards; CI warns
+# when a build stops fitting. See partitions.csv for the 16 MB layout.
+nvs,      data, nvs,     0x9000,  0x5000,
+otadata,  data, ota,     0xe000,  0x2000,
+app0,     app,  ota_0,   0x10000, 0x330000,
+app1,     app,  ota_1,   0x340000,0x330000,
+spiffs,   data, spiffs,  0x670000,0x180000,
+coredump, data, coredump,0x7F0000,0x10000,

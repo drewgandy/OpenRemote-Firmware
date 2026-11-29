@@ -26,6 +26,10 @@ jobs:
             ~/.cache/pip
           key: pio-6.1.19-${{ runner.os }}-${{ hashFiles('remote/platformio.ini') }}
 
+      # Studio carries its own copies of the remote's partition tables.
+      - name: Check Studio partition tables match the firmware's
+        run: python3 tools/check_partition_tables.py
+
       - name: Install PlatformIO
         run: pip install "platformio==6.1.19"
 
@@ -43,6 +47,20 @@ jobs:
             echo "::notice title=Core dumps::enabled in this build"
           else
             echo "::warning title=Core dumps::NOT enabled in this build"
+          fi
+
+      # The build itself is sized against partitions.csv (16 MB layout,
+      # 4.69 MB slots). Remotes with 8 MB of flash have 3.19 MB slots, so say
+      # so on the run's summary page as soon as a build stops fitting them.
+      - name: Check firmware fits 8 MB remotes
+        run: |
+          size=$(stat -c %s remote/.pio/build/openremote_rev5/firmware.bin)
+          slot8=$((0x330000)); slot16=$((0x4B0000))
+          pct8=$(awk "BEGIN{printf \"%.1f\", $size*100/$slot8}")
+          pct16=$(awk "BEGIN{printf \"%.1f\", $size*100/$slot16}")
+          echo "::notice title=Firmware size::$size bytes - ${pct16}% of a 16 MB remote's app slot, ${pct8}% of an 8 MB remote's"
+          if [ "$size" -gt "$slot8" ]; then
+            echo "::warning title=Too big for 8 MB remotes::$size bytes is over the 3,342,336-byte app slot of the 8 MB layout. Studio will refuse it on 8 MB boards and on 16 MB remotes not yet expanded."
           fi
 
       - name: Collect firmware
