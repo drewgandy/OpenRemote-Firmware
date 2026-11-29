@@ -9,6 +9,11 @@
       Studio 2.88.1 detects the flash size and writes the matching table;
       Recovery > Expand to 16 MB moves an existing remote across. OTA and
       Studio's firmware update still write the app only, never the table.
+    - Covers widget for shades and blinds (WebConfig 3.50.3).
+    - With Send through the dock on, every Home Assistant button goes
+      through the dock, including text and true/false values (needs dock
+      firmware 1.84.1). The remote sends a command itself when the dock
+      certainly did not run it.
 
   6.12.2 - 2026-11-28  (the ".2" marks this fork's build of 6.12)
     - Home Assistant, Homebridge and MQTT buttons repeat while held, when
