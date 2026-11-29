@@ -9,6 +9,24 @@
       on a page (WebConfig). Delay 500 ms and interval 300 ms are starting
       values; each send is timed in the log. A hold stops at 15 seconds, on
       a failed send, or when Settings opens.
+    - Settings > Buttons: the repeat switches sit under one "Hold to repeat"
+      heading with a line saying what it does. Home Assistant joins IR, RF
+      and Chromecast in that list, and each timing card is labelled with the
+      outputs it drives ("IR, RF and Chromecast timing", and "Home
+      Assistant, Homebridge and MQTT timing" on two lines). Sliders read
+      "Wait before repeating", "Repeat speed" and "Send again every". Test
+      button has its own "Testing" heading.
+    - Device pages as a list (WebConfig: Device Pages as List). A device
+      with Home Assistant commands is split into sections - Power, Volume,
+      Playback, Inputs and apps, Sound modes, Navigation, Lights and
+      switches, Shades, Scenes and scripts, Other - from the service each
+      command calls, keeping the layout's order inside each. A Roku's apps
+      and HDMI inputs come from one source list, so they share a section.
+      A device with no Home Assistant command is listed A to Z with no
+      headings. Buttons left off the layout stay hidden.
+    - On such a page the current input and sound mode are read from Home
+      Assistant once the page is up, and their rows get a blue outline and
+      a check mark. Picking another input moves the mark 1.5 s later.
 
   6.12 - 2026-11-17
     - Device pages show exactly the screen designer's layout. A button
@@ -11485,6 +11503,9 @@ void renderClockCityPage();
 void styleDebugDropdown(lv_obj_t *dropdown);
 void renderDisplayPage();
 void renderButtonsPage();
+// The device page list, further down with renderDevicePage().
+bool serviceDevicePageSource(uint32_t now);
+void devicePageSourceNoteCommand(const DeviceCommand &command);
 void renderDebugPage();
 void renderDockPage();
 void espNowTxPowerDropdownEvent(lv_event_t *e);
@@ -19231,6 +19252,7 @@ bool callHomeAssistantDirect(const DeviceCommand &command) {
     return false;
   }
   Serial.printf("Home Assistant: %s on %s ok\n", command.haService, command.haEntityId);
+  devicePageSourceNoteCommand(command);
   return true;
 }
 
@@ -19468,6 +19490,10 @@ void serviceHomeAssistantLive(uint32_t now) {
 
   bool viaDock = haReady && homeAssistantShouldUseDock();
   if (viaDock && !haWatchListPushed && dockConnected()) sendHomeAssistantWatchListToDock();
+
+  // A device page listing inputs wants to know which one is current. Read
+  // directly even with a dock: it does not relay attributes.
+  if (haReady && serviceDevicePageSource(now)) return;
 
   const char *entities[MAX_LIVE_STATES];
   uint8_t count = (haReady && !viaDock) ? collectHomeAssistantEntities(entities, MAX_LIVE_STATES) : 0;
@@ -37784,51 +37810,81 @@ void renderButtonsPageOmote() {
                          2, lightCard, 14, 196, true);
   y += 52 + 12;
 
+  // "Hold to repeat": one section for every output that can keep sending
+  // while a button is held, so the HA switch and sliders no longer read as
+  // separate Home Assistant settings. Each timing card names the outputs it
+  // drives (Chromecast shares the IR/RF delay and speed).
   const int repeatRowH = 48;
-  lv_obj_t *repeatCard = makeOmoteCard(content, y, 3 * repeatRowH + 2);
+  makeStormySection(content, "Hold to repeat", y);
+  y += 20;
+  lv_obj_t *repeatHint = makeLabel(content,
+    "Holding a button keeps sending its command. Choose which outputs repeat.",
+    12, y, &lv_font_montserrat_12, textSecondary());
+  lv_obj_set_width(repeatHint, 216);
+  lv_label_set_long_mode(repeatHint, LV_LABEL_LONG_WRAP);
+  y += 36;
+
+  lv_obj_t *repeatCard = makeOmoteCard(content, y, 4 * repeatRowH + 3);
   makeOmoteRow(repeatCard, "IR",
-               irRepeatEnabled ? "Repeat while held" : "Send once per press",
+               irRepeatEnabled ? "TVs, receivers, projector" : "Send once per press",
                0, repeatRowH, &irRepeatEnabled);
   makeOmoteDivider(repeatCard, repeatRowH);
-  makeOmoteRow(repeatCard, "Chromecast",
-               chromecastRepeatEnabled ? "Repeat taps while held" : "Hold key until released",
-               repeatRowH + 1, repeatRowH, &chromecastRepeatEnabled);
-  makeOmoteDivider(repeatCard, 2 * repeatRowH + 1);
   makeOmoteRow(repeatCard, "RF",
-               rfRepeatEnabled ? "Repeat while held" : "Send once per press",
-               2 * repeatRowH + 2, repeatRowH, &rfRepeatEnabled);
-  y += 3 * repeatRowH + 2 + 12;
-
-  if (irRepeatEnabled || chromecastRepeatEnabled || rfRepeatEnabled) {
-    lv_obj_t *timingCard = makeOmoteCard(content, y, 2 * 50 + 2);
-    makeButtonTimingSlider("Delay before repeat", 8, BUTTON_REPEAT_DELAY_MIN_MS,
-      BUTTON_REPEAT_DELAY_MAX_MS, physicalRepeatDelayMs, 0, timingCard, 14, 196, true);
-    makeOmoteDivider(timingCard, 8 + 41 + 4);
-    makeButtonTimingSlider("Repeat speed", 58, BUTTON_REPEAT_RATE_MIN_HZ,
-      BUTTON_REPEAT_RATE_MAX_HZ, physicalRepeatRateHz, 1, timingCard, 14, 196, true);
-    y += 2 * 50 + 2 + 12;
-  }
-
+               rfRepeatEnabled ? "Screen, shades" : "Send once per press",
+               repeatRowH + 1, repeatRowH, &rfRepeatEnabled);
+  makeOmoteDivider(repeatCard, 2 * repeatRowH + 1);
+  makeOmoteRow(repeatCard, "Chromecast",
+               chromecastRepeatEnabled ? "Sends repeated taps" : "Hold key until released",
+               2 * repeatRowH + 2, repeatRowH, &chromecastRepeatEnabled);
+  makeOmoteDivider(repeatCard, 3 * repeatRowH + 2);
   // Network commands: each button opts in with "Repeat while held", and a
   // device or button may carry its own timing (both set in WebConfig).
-  lv_obj_t *networkCard = makeOmoteCard(content, y, repeatRowH + 2);
-  makeOmoteRow(networkCard, "Home Assistant",
-               networkRepeatEnabled ? "Also Homebridge, MQTT" : "Send once per press",
-               0, repeatRowH, &networkRepeatEnabled);
-  y += repeatRowH + 2 + 12;
+  makeOmoteRow(repeatCard, "Home Assistant",
+               networkRepeatEnabled ? "Also Homebridge and MQTT" : "Send once per press",
+               3 * repeatRowH + 3, repeatRowH, &networkRepeatEnabled);
+  y += 4 * repeatRowH + 3 + 12;
 
-  if (networkRepeatEnabled) {
-    lv_obj_t *networkTiming = makeOmoteCard(content, y, 2 * 50 + 2);
-    makeButtonTimingSlider("HA delay", 8, NET_REPEAT_DELAY_MIN_MS,
-      NET_REPEAT_DELAY_MAX_MS, networkRepeatDelayMs, 3, networkTiming, 14, 196, true);
-    makeOmoteDivider(networkTiming, 8 + 41 + 4);
-    makeButtonTimingSlider("HA repeat every", 58, NET_REPEAT_INTERVAL_MIN_MS,
-      NET_REPEAT_INTERVAL_MAX_MS, networkRepeatIntervalMs, 4, networkTiming, 14, 196, true);
-    y += 2 * 50 + 2 + 12;
+  // Timing cards: a muted heading, then two sliders 50px apart.
+  const int timingHeadH = 20;
+  const int timingCardH = timingHeadH + 2 * 50 + 2;
+  if (irRepeatEnabled || chromecastRepeatEnabled || rfRepeatEnabled) {
+    lv_obj_t *timingCard = makeOmoteCard(content, y, timingCardH);
+    makeLabel(timingCard, "IR, RF and Chromecast timing", 14, 8,
+              &lv_font_montserrat_12, textSecondary());
+    makeButtonTimingSlider("Wait before repeating", timingHeadH + 8,
+      BUTTON_REPEAT_DELAY_MIN_MS, BUTTON_REPEAT_DELAY_MAX_MS,
+      physicalRepeatDelayMs, 0, timingCard, 14, 196, true);
+    makeOmoteDivider(timingCard, timingHeadH + 8 + 41 + 4);
+    makeButtonTimingSlider("Repeat speed", timingHeadH + 58, BUTTON_REPEAT_RATE_MIN_HZ,
+      BUTTON_REPEAT_RATE_MAX_HZ, physicalRepeatRateHz, 1, timingCard, 14, 196, true);
+    y += timingCardH + 12;
   }
 
+  if (networkRepeatEnabled) {
+    // Two-line heading: "HA" alone means nothing to most people, so the
+    // names are spelled out and wrapped; the card grows by one line.
+    const int netHeadH = timingHeadH + 16;
+    const int netCardH = netHeadH + 2 * 50 + 2;
+    lv_obj_t *networkTiming = makeOmoteCard(content, y, netCardH);
+    lv_obj_t *netHead = makeLabel(networkTiming,
+      "Home Assistant, Homebridge and MQTT timing", 14, 8,
+      &lv_font_montserrat_12, textSecondary());
+    lv_obj_set_width(netHead, 196);
+    lv_label_set_long_mode(netHead, LV_LABEL_LONG_WRAP);
+    makeButtonTimingSlider("Wait before repeating", netHeadH + 8,
+      NET_REPEAT_DELAY_MIN_MS, NET_REPEAT_DELAY_MAX_MS,
+      networkRepeatDelayMs, 3, networkTiming, 14, 196, true);
+    makeOmoteDivider(networkTiming, netHeadH + 8 + 41 + 4);
+    makeButtonTimingSlider("Send again every", netHeadH + 58,
+      NET_REPEAT_INTERVAL_MIN_MS, NET_REPEAT_INTERVAL_MAX_MS,
+      networkRepeatIntervalMs, 4, networkTiming, 14, 196, true);
+    y += netCardH + 12;
+  }
+
+  makeStormySection(content, "Testing", y);
+  y += 20;
   lv_obj_t *testCard = makeOmoteCard(content, y, 48);
-  makeOmoteRow(testCard, "Test Button", "No commands are sent", 0, 48, &buttonTestActive);
+  makeOmoteRow(testCard, "Test button", "No commands are sent", 0, 48, &buttonTestActive);
   y += 48 + 12;
 
   buttonTestPanel = lv_obj_create(content);
@@ -40240,6 +40296,11 @@ void refreshLiveTiles() {
 // When >= 0, the next makeTile() call draws a full-width list row at this row
 // instead of a grid tile at its slot. Only renderDevicePage() sets it.
 int16_t makeTileListRow = -1;
+// With a list row, a pixel position overriding the row's own y, so a grouped
+// list can put section headings between rows. -1 = use the row.
+int16_t makeTileListY = -1;
+// The tile makeTile() just drew, for a caller that decorates it afterwards.
+lv_obj_t *lastMadeTile = nullptr;
 
 void makeTile(uint8_t slot, const char *label, const char *iconPath, bool showText,
               uint8_t boxMode, bool repeat, DeviceCommand *command, Macro *macro) {
@@ -40255,12 +40316,13 @@ void makeTile(uint8_t slot, const char *label, const char *iconPath, bool showTe
   int x = 8 + col * 76;
   int iconPixels = constrain((int)map(buttonIconSize, 20, 64, 16, 40), 16, 40);
   int gridStart = themeGridStartY();
-  int y = gridStart + row * 52;
+  int y = (listRow && makeTileListY >= 0) ? makeTileListY : gridStart + row * 52;
 
   lv_color_t tileColour = activeRuntimeThemeStyle
     ? lv_color_hex(activeRuntimeThemeStyle->glassColour) : lvRgb(76, 48, 38);
   int tileWidth = listRow ? 76 * 2 + 68 : 68;
   lv_obj_t *tile = makeButton(content, "", x, y, tileWidth, 44, tileColour);
+  lastMadeTile = tile;
   registerSplitDiagnosticAnchor(tile);
   bool themeAllowsBoundary = !activeRuntimeThemeStyle || activeRuntimeThemeStyle->glassEnabled;
   bool showBox = boxMode == 1 ||
@@ -43694,6 +43756,327 @@ void applyDevicePageBackground() {
   lv_obj_set_style_bg_opa(screenRoot, LV_OPA_COVER, 0);
 }
 
+/* ---------------------------------------------------------------------- *
+   Device page as a list (Settings: "Device Pages as List")
+
+   One full-width row per button on the page's layout. A device with any
+   Home Assistant command is split into sections by what each command does,
+   read from the service it calls - no guessing from names:
+     media_player.turn_on/off       Power
+     volume_up/down/mute/set        Volume
+     media_play_pause, next ...     Playback
+     select_source                  Inputs and apps
+     select_sound_mode              Sound modes
+     remote.send_command (Roku)     by key: power, volume, play keys,
+                                    input_* or otherwise Navigation
+     light/switch/fan, cover,       Lights and switches, Shades,
+     scene/script                   Scenes and scripts
+   Anything else, IR and RF included, goes under Other. Within a section the
+   layout's order is kept. A Roku lists its apps and HDMI inputs together in
+   one source_list, so they share "Inputs and apps".
+
+   A device with no Home Assistant command has nothing to sort by, so its
+   buttons are listed A to Z with no headings.
+
+   The saved buttons draw at once. The current input and sound mode are then
+   read from Home Assistant (serviceDevicePageSource) and their rows marked.
+ * ---------------------------------------------------------------------- */
+
+enum DeviceListGroup : uint8_t {
+  DLG_POWER, DLG_VOLUME, DLG_PLAYBACK, DLG_INPUTS, DLG_SOUND, DLG_NAVIGATION,
+  DLG_LIGHTS, DLG_SHADES, DLG_SCENES, DLG_OTHER, DLG_COUNT
+};
+
+static const char *const DEVICE_LIST_GROUP_NAMES[DLG_COUNT] = {
+  "Power", "Volume", "Playback", "Inputs and apps", "Sound modes", "Navigation",
+  "Lights and switches", "Shades", "Scenes and scripts", "Other"
+};
+
+static bool startsWithText(const char *text, const char *prefix) {
+  return text && strncmp(text, prefix, strlen(prefix)) == 0;
+}
+
+static bool isHomeAssistantCommand(const DeviceCommand &c) {
+  return c.kind == DeviceCommand::HOMEASSISTANT && c.haService && c.haService[0];
+}
+
+uint8_t deviceListGroupFor(const DeviceCommand &c) {
+  if (!isHomeAssistantCommand(c)) return DLG_OTHER;
+  const char *service = c.haService;
+  const char *dot = strchr(service, '.');
+  const char *action = dot ? dot + 1 : service;
+  size_t domainLen = dot ? (size_t)(dot - service) : 0;
+  auto domainIs = [&](const char *d) {
+    return domainLen == strlen(d) && strncmp(service, d, domainLen) == 0;
+  };
+
+  if (domainIs("remote") && !strcmp(action, "send_command")) {
+    // A Roku key, carried as text ("home", "volume_up", "input_hdmi2").
+    const char *key = c.haDataText ? c.haDataText : "";
+    if (startsWithText(key, "power")) return DLG_POWER;
+    if (startsWithText(key, "volume")) return DLG_VOLUME;
+    if (startsWithText(key, "input")) return DLG_INPUTS;
+    if (!strcmp(key, "play") || !strcmp(key, "reverse") || !strcmp(key, "forward") ||
+        !strcmp(key, "replay")) return DLG_PLAYBACK;
+    return DLG_NAVIGATION;
+  }
+  if (domainIs("media_player") || domainIs("remote")) {
+    if (!strcmp(action, "turn_on") || !strcmp(action, "turn_off") ||
+        !strcmp(action, "toggle")) return DLG_POWER;
+    if (startsWithText(action, "volume_")) return DLG_VOLUME;
+    if (startsWithText(action, "media_") || !strcmp(action, "shuffle_set") ||
+        !strcmp(action, "repeat_set")) return DLG_PLAYBACK;
+    if (!strcmp(action, "select_source")) return DLG_INPUTS;
+    if (!strcmp(action, "select_sound_mode")) return DLG_SOUND;
+    return DLG_OTHER;
+  }
+  if (domainIs("light") || domainIs("switch") || domainIs("fan") ||
+      domainIs("input_boolean")) return DLG_LIGHTS;
+  if (domainIs("cover")) return DLG_SHADES;
+  if (domainIs("scene") || domainIs("script") || domainIs("automation")) return DLG_SCENES;
+  return DLG_OTHER;
+}
+
+// Rows whose command picks an input or a sound mode, for marking the current
+// one once Home Assistant answers.
+struct DevicePageSourceRow {
+  lv_obj_t *tile;
+  lv_obj_t *check;
+  DeviceCommand *command;
+  bool soundMode;
+};
+static const uint8_t MAX_DEVICE_SOURCE_ROWS = 48;
+DevicePageSourceRow devicePageSourceRows[MAX_DEVICE_SOURCE_ROWS];
+uint8_t devicePageSourceRowCount = 0;
+// Entities to read: the media players those rows act on (two at most - a TV
+// and a receiver on one device page is already unusual).
+char devicePageSourceEntities[2][64];
+uint8_t devicePageSourceEntityCount = 0;
+uint32_t devicePageSourceDueMs = 0;     // 0 = nothing to read
+bool devicePageSourcePending = false;
+
+static void noteDevicePageSourceEntity(const char *entityId) {
+  if (!entityId || !entityId[0]) return;
+  for (uint8_t i = 0; i < devicePageSourceEntityCount; i++) {
+    if (!strcmp(devicePageSourceEntities[i], entityId)) return;
+  }
+  if (devicePageSourceEntityCount >= 2) return;
+  strlcpy(devicePageSourceEntities[devicePageSourceEntityCount++], entityId,
+          sizeof(devicePageSourceEntities[0]));
+}
+
+static void markDevicePageSourceRow(DevicePageSourceRow &row, bool current) {
+  if (!row.tile || !lv_obj_is_valid(row.tile)) return;
+  const lv_color_t accent = lvRgb(90, 162, 255);
+  if (current) {
+    lv_obj_set_style_border_color(row.tile, accent, 0);
+    lv_obj_set_style_border_opa(row.tile, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(row.tile, 2, 0);
+  } else {
+    // Back to what makeTile() drew for a boxed tile; an unboxed one had
+    // no border, and a 0 width hides the colour either way.
+    bool themeAllowsBoundary = !activeRuntimeThemeStyle || activeRuntimeThemeStyle->glassEnabled;
+    bool showBox = row.command && (row.command->boxMode == 1 ||
+      (row.command->boxMode == 0 && buttonBoxesEnabled && themeAllowsBoundary));
+    lv_obj_set_style_border_color(row.tile, lv_color_white(), 0);
+    lv_obj_set_style_border_opa(row.tile, showBox ? LV_OPA_20 : LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(row.tile, showBox ? 1 : 0, 0);
+  }
+  if (row.check && lv_obj_is_valid(row.check)) {
+    if (current) lv_obj_clear_flag(row.check, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(row.check, LV_OBJ_FLAG_HIDDEN);
+  }
+}
+
+/*
+  Called from serviceHomeAssistantLive(). Reads each media player once, a
+  moment after the page draws (and again after an input is picked), and
+  marks the rows whose input or sound mode is the current one. Returns true
+  when it used the radio this pass.
+*/
+bool serviceDevicePageSource(uint32_t now) {
+  if (!devicePageSourcePending || displaySleeping) return false;
+  if ((int32_t)(now - devicePageSourceDueMs) < 0) return false;
+  devicePageSourcePending = false;
+  if (!devicePageSourceRowCount || !devicePageSourceEntityCount) return false;
+  if (!holdHomeAssistantRadio(now)) return true;
+
+  bool changed = false;
+  for (uint8_t e = 0; e < devicePageSourceEntityCount; e++) {
+    const char *entityId = devicePageSourceEntities[e];
+    String response, error;
+    int status = homeAssistantRequest("GET", String("/api/states/") + entityId, "",
+                                      response, error);
+    if (status < 200 || status >= 300) {
+      Serial.printf("Device page: could not read %s - %s\n", entityId, error.c_str());
+      continue;
+    }
+    JsonDocument filter;
+    filter["attributes"]["source"] = true;
+    filter["attributes"]["sound_mode"] = true;
+    JsonDocument doc;
+    if (deserializeJson(doc, response, DeserializationOption::Filter(filter))) continue;
+    const char *source = doc["attributes"]["source"] | "";
+    const char *mode = doc["attributes"]["sound_mode"] | "";
+    Serial.printf("Device page: %s input '%s', sound mode '%s'\n", entityId, source, mode);
+    for (uint8_t i = 0; i < devicePageSourceRowCount; i++) {
+      DevicePageSourceRow &row = devicePageSourceRows[i];
+      if (!row.command || !row.command->haEntityId ||
+          strcmp(row.command->haEntityId, entityId) != 0) continue;
+      const char *current = row.soundMode ? mode : source;
+      const char *mine = row.command->haDataText ? row.command->haDataText : "";
+      markDevicePageSourceRow(row, current[0] && mine[0] && strcasecmp(current, mine) == 0);
+      changed = true;
+    }
+  }
+  if (changed) pageSnapshotsMarkStale();
+  return true;
+}
+
+// An input or sound mode was just picked on this page: re-read shortly so
+// the mark follows it.
+void devicePageSourceNoteCommand(const DeviceCommand &command) {
+  if (!devicePageSourceRowCount || !command.haService) return;
+  if (!strstr(command.haService, "select_source") &&
+      !strstr(command.haService, "select_sound_mode")) return;
+  devicePageSourcePending = true;
+  devicePageSourceDueMs = millis() + 1500UL;
+}
+
+void renderDevicePageList() {
+  Device &device = devices[activeDevice];
+  const uint8_t count = device.commandCount;
+  const int gridStart = themeGridStartY();
+  const int rowStep = 52, tileH = 44, headingH = 22;
+
+  devicePageSourceRowCount = 0;
+  devicePageSourceEntityCount = 0;
+  devicePageSourcePending = false;
+
+  // Rows a widget occupies; list rows flow around them.
+  static bool widgetRow[256];
+  memset(widgetRow, 0, sizeof(widgetRow));
+  for (uint8_t w = 0; w < device.widgetCount; w++) {
+    uint8_t wr = device.widgets[w].slot / 3;
+    for (uint8_t r = 0; r < max((uint8_t)1, device.widgets[w].rows); r++) {
+      if (wr + r < 256) widgetRow[wr + r] = true;
+    }
+  }
+  // Moves `top` down past any widget the block [top, top+h) would overlap.
+  auto clearOfWidgets = [&](int top, int h) {
+    for (int guard = 0; guard < 256; guard++) {
+      int first = max(0, (top - gridStart) / rowStep);
+      int last = (top + h - 1 - gridStart) / rowStep;
+      bool moved = false;
+      for (int r = first; r <= last && r < 256; r++) {
+        if (widgetRow[r]) { top = gridStart + (r + 1) * rowStep; moved = true; break; }
+      }
+      if (!moved) break;
+    }
+    return top;
+  };
+
+  // The buttons on the layout, in layout (slot) order.
+  static uint8_t order[MAX_DEVICE_COMMANDS];
+  uint8_t onPage = 0;
+  bool anyHomeAssistant = false;
+  for (uint8_t i = 0; i < count; i++) {
+    uint8_t slot = device.commands[i].slot;
+    if (slot == DEVICE_COMMAND_NOT_ON_PAGE) continue;
+    if (isHomeAssistantCommand(device.commands[i])) anyHomeAssistant = true;
+    uint8_t at = onPage++;
+    while (at > 0 && device.commands[order[at - 1]].slot > slot) {
+      order[at] = order[at - 1];
+      at--;
+    }
+    order[at] = i;
+  }
+
+  if (!anyHomeAssistant) {
+    // Nothing to sort by but the name: A to Z, case ignored.
+    for (uint8_t k = 1; k < onPage; k++) {
+      uint8_t v = order[k];
+      int j = k;
+      while (j > 0 && strcasecmp(device.commands[order[j - 1]].label,
+                                 device.commands[v].label) > 0) {
+        order[j] = order[j - 1];
+        j--;
+      }
+      order[j] = v;
+    }
+  }
+
+  // Stable sort by group, keeping layout order inside each.
+  static uint8_t group[MAX_DEVICE_COMMANDS];
+  for (uint8_t k = 0; k < onPage; k++) {
+    group[k] = anyHomeAssistant ? deviceListGroupFor(device.commands[order[k]]) : DLG_OTHER;
+  }
+  for (uint8_t k = 1; k < onPage; k++) {
+    uint8_t v = order[k], g = group[k];
+    int j = k;
+    while (j > 0 && group[j - 1] > g) {
+      order[j] = order[j - 1];
+      group[j] = group[j - 1];
+      j--;
+    }
+    order[j] = v;
+    group[j] = g;
+  }
+
+  int y = gridStart;
+  int lastGroup = -1;
+  for (uint8_t k = 0; k < onPage; k++) {
+    DeviceCommand &c = device.commands[order[k]];
+    bool heading = anyHomeAssistant && group[k] != lastGroup;
+    // A heading never sits alone at the bottom of a widget gap.
+    y = clearOfWidgets(y, (heading ? headingH : 0) + tileH);
+    if (heading) {
+      lastGroup = group[k];
+      lv_obj_t *label = makeLabel(content, DEVICE_LIST_GROUP_NAMES[group[k]], 12,
+                                  y + (k ? 4 : 0), &lv_font_montserrat_12, textSecondary());
+      lv_obj_clear_flag(label, LV_OBJ_FLAG_CLICKABLE);
+      y += headingH;
+    }
+    makeTileListRow = (int16_t)min(254, (y + tileH - 1 - gridStart) / rowStep);
+    makeTileListY = (int16_t)y;
+    lastMadeTile = nullptr;
+    makeTile(c.slot, c.label, c.iconPath ? c.iconPath : "", c.showText, c.boxMode,
+             c.repeatDefault, &c, nullptr);
+    y += rowStep;
+
+    // An input or sound-mode row: remember it, with a hidden check mark,
+    // so the current one can be shown once Home Assistant answers.
+    bool pickSource = isHomeAssistantCommand(c) && c.haEntityId && c.haEntityId[0] &&
+      c.haDataText && c.haDataText[0] &&
+      (strstr(c.haService, "select_source") || strstr(c.haService, "select_sound_mode"));
+    if (pickSource && lastMadeTile && devicePageSourceRowCount < MAX_DEVICE_SOURCE_ROWS) {
+      DevicePageSourceRow &row = devicePageSourceRows[devicePageSourceRowCount++];
+      row.tile = lastMadeTile;
+      row.command = &c;
+      row.soundMode = strstr(c.haService, "select_sound_mode") != nullptr;
+      row.check = nullptr;
+      bool hasLiveValue = c.haShowState;
+      if (!hasLiveValue) {
+        row.check = lv_label_create(lastMadeTile);
+        lv_label_set_text(row.check, LV_SYMBOL_OK);
+        lv_obj_set_style_text_font(row.check, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_color(row.check, lvRgb(90, 162, 255), 0);
+        lv_obj_align(row.check, LV_ALIGN_RIGHT_MID, -10, 0);
+        lv_obj_clear_flag(row.check, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(row.check, LV_OBJ_FLAG_HIDDEN);
+      }
+      noteDevicePageSourceEntity(c.haEntityId);
+    }
+  }
+  makeTileListRow = -1;
+  makeTileListY = -1;
+
+  if (devicePageSourceRowCount && homeAssistantConfigured()) {
+    devicePageSourcePending = true;
+    devicePageSourceDueMs = millis() + 150UL;   // let the page appear first
+  }
+}
+
 void renderDevicePage() {
   // A device with its own theme keeps it; otherwise the page takes the menu
   // style's background rather than plain black.
@@ -43721,39 +44104,7 @@ void renderDevicePage() {
   uint8_t count = devices[activeDevice].commandCount;
 
   if (devicePageListLayout) {
-    // List layout: the page's commands in slot order (left-to-right,
-    // top-to-bottom as laid out in WebConfig), one per row, flowing around
-    // any widget rows rather than over them.
-    static uint8_t order[MAX_DEVICE_COMMANDS];
-    uint8_t onPage = 0;
-    for (uint8_t i = 0; i < count; i++) {
-      uint8_t slot = devices[activeDevice].commands[i].slot;
-      if (slot == DEVICE_COMMAND_NOT_ON_PAGE) continue;
-      uint8_t at = onPage++;
-      while (at > 0 && devices[activeDevice].commands[order[at - 1]].slot > slot) {
-        order[at] = order[at - 1];
-        at--;
-      }
-      order[at] = i;
-    }
-    static bool widgetRow[256];
-    memset(widgetRow, 0, sizeof(widgetRow));
-    for (uint8_t w = 0; w < devices[activeDevice].widgetCount; w++) {
-      uint8_t wr = devices[activeDevice].widgets[w].slot / 3;
-      for (uint8_t r = 0; r < max((uint8_t)1, devices[activeDevice].widgets[w].rows); r++) {
-        if (wr + r < 256) widgetRow[wr + r] = true;
-      }
-    }
-    uint16_t row = 0;
-    for (uint8_t k = 0; k < onPage; k++) {
-      while (row < 255 && widgetRow[row]) row++;
-      if (row >= 255) break;
-      DeviceCommand &c = devices[activeDevice].commands[order[k]];
-      makeTileListRow = (int16_t)row++;
-      makeTile(c.slot, c.label, c.iconPath ? c.iconPath : "", c.showText, c.boxMode,
-               c.repeatDefault, &c, nullptr);
-    }
-    makeTileListRow = -1;
+    renderDevicePageList();
     count = 0;   // skip the grid loop below
   }
 
@@ -43966,6 +44317,10 @@ void endUiMutation() {
 }
 
 void renderCurrentPage() {
+  // Any page render deletes the old page's objects; forget its input rows
+  // so a late Home Assistant answer cannot restyle whatever reuses them.
+  devicePageSourceRowCount = 0;
+  devicePageSourcePending = false;
   // Only this page changes. Throwing away every snapshot here (5.91) left the
   // next swipe with none, because landing on a page re-renders it.
   if (currentPage < PAGE_SLOT_COUNT) pageSnapshots[currentPage].valid = false;
