@@ -1,6 +1,15 @@
 /*
   OpenRemote firmware change log (newest first)
 
+  6.12.3 - 2026-11-29
+    - 16 MB partition table. The two app slots grow from 3.19 MB to 4.69 MB
+      each; nvs and otadata keep their offsets, so settings, Wi-Fi and
+      pairings survive the change. spiffs (unused) stays 1.5 MB and moves up.
+      The earlier table is kept as partitions_8MB.csv for 8 MB boards.
+      Studio 2.88.1 detects the flash size and writes the matching table;
+      Recovery > Expand to 16 MB moves an existing remote across. OTA and
+      Studio's firmware update still write the app only, never the table.
+
   6.12.2 - 2026-11-28  (the ".2" marks this fork's build of 6.12)
     - Home Assistant, Homebridge and MQTT buttons repeat while held, when
       the button has "Repeat while held" on. Before, the setting was ignored
@@ -7755,7 +7764,7 @@
 // reads this marker out of the .bin, which is why a freshly built
 // OpenRemote_2.77.bin still displayed "Firmware 2.57". Deriving both from one
 // macro makes that drift impossible.
-#define OPENREMOTE_VERSION_STRING "6.12.2"
+#define OPENREMOTE_VERSION_STRING "6.12.3"
 static constexpr float OPENREMOTE_VERSION = 2.84f;
 static constexpr char OPENREMOTE_VERSION_TEXT[] = OPENREMOTE_VERSION_STRING;
 static constexpr char OPENREMOTE_FIRMWARE_MARKER[] =

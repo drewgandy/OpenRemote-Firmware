@@ -4,7 +4,7 @@ import contextlib, datetime as dt, glob, hashlib, io, json, os, re, select, shut
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-APP_VERSION="2.88"
+APP_VERSION="2.88.3"
 SERIAL_BAUD=460800
 # 2.68 adds Linux as a third supported platform. Until now every non-Windows
 # branch in this file assumed macOS outright - AppleScript dialogs, diskutil,
@@ -94,12 +94,111 @@ CHIP_ID_C3=5
 CHIP_NAMES={CHIP_ID_S3:"ESP32-S3",CHIP_ID_C3:"ESP32-C3"}
 DEVICE_SPECS={
     "remote":{"label":"OpenRemote remote","chip":"ESP32-S3","esptool_chip":"esp32s3",
-              "chip_id":CHIP_ID_S3,"app_partition":0x330000,
+              # The largest app slot of any remote layout. Whether an image
+              # fits the board actually plugged in is checked against that
+              # board's own table when it is flashed.
+              "chip_id":CHIP_ID_S3,"app_partition":0x4B0000,
               "marker":"OPENREMOTE_FIRMWARE_VERSION"},
     "dock":  {"label":"OpenRemote dock","chip":"ESP32-C3","esptool_chip":"esp32c3",
               "chip_id":CHIP_ID_C3,"app_partition":0x1E0000,
               "marker":"OPENREMOTE_DOCK_VERSION"},
 }
+
+# ---------------------------------------------------------------------------
+# Remote partition tables (2.88.1)
+#
+# The remote's ESP32-S3 comes with 8 MB or 16 MB of flash. Until 2.88.1 every
+# remote got the 8 MB table, so a 16 MB board left half its chip unused and the
+# firmware was squeezed into a 3.19 MB app slot. Studio now reads the flash
+# size and writes the table that matches it.
+#
+# Both tables keep nvs at 0x9000 and otadata at 0xE000. That is what lets
+# Recovery > Expand to 16 MB move a remote from one to the other without
+# touching its settings, saved Wi-Fi or Bluetooth pairings.
+#
+# These must match remote/partitions_8MB.csv and remote/partitions.csv in the
+# firmware tree; tools/check_partition_tables.py fails CI if they drift.
+# Entries: (name, type, subtype, offset, size). type 0 = app, 1 = data.
+PT_OFFSET=0x8000
+PT_LENGTH=0xC00
+REMOTE_NVS_OFFSET=0x9000
+REMOTE_NVS_SIZE=0x5000
+REMOTE_OTADATA_OFFSET=0xE000
+REMOTE_OTADATA_SIZE=0x2000
+REMOTE_APP0_OFFSET=0x10000
+REMOTE_PARTITION_LAYOUTS={
+    "8MB":[("nvs",1,0x02,0x9000,0x5000),("otadata",1,0x00,0xE000,0x2000),
+           ("app0",0,0x10,0x10000,0x330000),("app1",0,0x11,0x340000,0x330000),
+           ("spiffs",1,0x82,0x670000,0x180000),("coredump",1,0x03,0x7F0000,0x10000)],
+    "16MB":[("nvs",1,0x02,0x9000,0x5000),("otadata",1,0x00,0xE000,0x2000),
+            ("app0",0,0x10,0x10000,0x4B0000),("app1",0,0x11,0x4C0000,0x4B0000),
+            ("spiffs",1,0x82,0x970000,0x180000),("coredump",1,0x03,0xAF0000,0x10000)],
+}
+
+def build_partition_table(entries):
+    """The 0xC00-byte binary ESP-IDF's gen_esp32part.py writes for these entries.
+
+    32 bytes per entry, then the MD5 entry over everything before it, then 0xFF
+    to the end. Byte-for-byte the same as PlatformIO's partitions.bin."""
+    body=b""
+    for name,ptype,subtype,offset,size in entries:
+        label=name.encode("ascii")[:16].ljust(16,b"\x00")
+        body+=struct.pack("<2sBBLL16sL",b"\xAA\x50",ptype,subtype,offset,size,label,0)
+    body+=b"\xEB\xEB"+b"\xFF"*14+hashlib.md5(body).digest()
+    if len(body)>PT_LENGTH: raise RuntimeError("Partition table too long.")
+    return body+b"\xFF"*(PT_LENGTH-len(body))
+
+def parse_partition_table(data):
+    """Entries read back from a table on the chip, or [] if the region is blank.
+
+    Raises if the table is there but damaged (bad MD5), so a corrupt table is
+    never mistaken for an empty one."""
+    entries=[]; pos=0; md5=hashlib.md5()
+    while pos+32<=len(data):
+        record=data[pos:pos+32]
+        if record[:2]==b"\xAA\x50":
+            _,ptype,subtype,offset,size,label,_flags=struct.unpack("<2sBBLL16sL",record)
+            entries.append((label.split(b"\x00",1)[0].decode("ascii","replace"),ptype,subtype,offset,size))
+            md5.update(record); pos+=32; continue
+        if record[:2]==b"\xEB\xEB":
+            if record[16:32]!=md5.digest():
+                raise RuntimeError("The partition table on the remote is damaged (checksum mismatch).")
+            break
+        if record==b"\xFF"*32: break
+        raise RuntimeError("The partition table on the remote is not readable.")
+    return entries
+
+def classify_remote_table(entries):
+    """'8MB' or '16MB' for Studio's own layouts, 'blank', or 'other'."""
+    if not entries: return "blank"
+    for name,layout in REMOTE_PARTITION_LAYOUTS.items():
+        if [tuple(e) for e in entries]==[tuple(e) for e in layout]: return name
+    return "other"
+
+def remote_table_keeps_settings(entries):
+    """True if this table has nvs and otadata exactly where both of Studio's
+    layouts do, and app0 at 0x10000 - the conditions under which swapping it
+    for another layout cannot move a remote's settings."""
+    found={e[0]:e for e in entries}
+    nvs=found.get("nvs"); ota=found.get("otadata"); app0=found.get("app0")
+    return bool(nvs and nvs[1:]==(1,0x02,REMOTE_NVS_OFFSET,REMOTE_NVS_SIZE) and
+                ota and ota[1:]==(1,0x00,REMOTE_OTADATA_OFFSET,REMOTE_OTADATA_SIZE) and
+                app0 and app0[1]==0 and app0[3]==REMOTE_APP0_OFFSET)
+
+def app_slot_size(entries):
+    """Size of the smaller OTA slot - an image has to fit both to survive OTA."""
+    sizes=[e[4] for e in entries if e[1]==0]
+    return min(sizes) if sizes else 0
+
+def remote_layout_for_flash(flash_size):
+    layout=REMOTE_PARTITION_LAYOUTS.get(flash_size)
+    if not layout:
+        raise RuntimeError("This remote reports "+(flash_size or "an unknown amount of")
+                           +" flash. OpenRemote supports remotes with 8 MB or 16 MB of flash only, "
+                           "so Studio will not install firmware on it.")
+    return layout
+
+def format_mb(size): return ("%.2f MB"%(size/1048576.0)).replace(".00 MB"," MB")
 
 def factory_manifest():
     if not FACTORY_MANIFEST_PATH.exists():
@@ -320,6 +419,52 @@ def identify_chip(esptool_output):
     raise RuntimeError("Studio found "+name+" on this port. It flashes the OpenRemote "
                        "remote (ESP32-S3) and dock (ESP32-C3) only.")
 
+def parse_flash_size(esptool_output):
+    """'16MB' from esptool's "Detected flash size: 16MB", or ''."""
+    found=re.search(r"Detected flash size:\s*([0-9]+MB)",esptool_output or "",re.I)
+    return found.group(1).upper() if found else ""
+
+def parse_mac(esptool_output):
+    found=re.search(r"MAC:\s*([0-9a-f]{2}(?::[0-9a-f]{2}){5})",esptool_output or "",re.I)
+    return found.group(1).lower() if found else ""
+
+def esptool_remote(port,after,*command):
+    return run_esptool(["--chip","esp32s3","--port",port,"--baud",str(SERIAL_BAUD),
+                        "--before","default_reset","--after",after,*command])
+
+def read_remote_flash(port,offset,size,after="no_reset"):
+    """Bytes read straight off the remote's flash."""
+    CACHE_DIR.mkdir(parents=True,exist_ok=True)
+    target=CACHE_DIR/("read-%x-%x.bin"%(offset,size))
+    target.unlink(missing_ok=True)
+    try:
+        esptool_remote(port,after,"read_flash",hex(offset),hex(size),str(target))
+        data=target.read_bytes()
+    finally:
+        target.unlink(missing_ok=True)
+    if len(data)!=size:
+        raise RuntimeError("Reading the remote's flash returned %d bytes instead of %d."%(len(data),size))
+    return data
+
+def probe_remote_flash(port,after="no_reset"):
+    """What is on the remote: chip, MAC, flash size, and its partition table.
+
+    Two esptool connections - flash_id, then a read of the table. after is
+    applied to the last one, so a caller that is about to keep writing passes
+    no_reset and one that is only looking passes hard_reset, which puts the
+    remote back to running its firmware."""
+    output=esptool_remote(port,"no_reset","flash_id")
+    device,chip=identify_chip(output)
+    if device!="remote":
+        raise RuntimeError("That is "+DEVICE_SPECS[device]["label"]+" ("+chip+"), not a remote.")
+    flash_size=parse_flash_size(output)
+    entries=parse_partition_table(read_remote_flash(port,PT_OFFSET,PT_LENGTH,after))
+    layout=classify_remote_table(entries)
+    return {"chip":chip,"mac":parse_mac(output),"flashSize":flash_size,
+            "layout":layout,"entries":entries,"appSlot":app_slot_size(entries),
+            "keepsSettings":remote_table_keeps_settings(entries),
+            "expandable":flash_size=="16MB" and layout=="8MB"}
+
 def verify_factory_image():
     manifest=factory_manifest()
     image=FACTORY_DIR/str(manifest.get("factoryImage", ""))
@@ -365,7 +510,7 @@ def detect_factory_board(port):
     port=normalize_usb_port((port or "").strip())
     if not port: raise RuntimeError("Choose the ESP32 USB serial port first.")
     SETUP_SELECTION.update({"boardDetected":False,"detectedPort":"","firmwareInstalled":False,
-                            "detectedDevice":"","detectedChip":""})
+                            "detectedDevice":"","detectedChip":"","detectedFlashSize":""})
     reset_factory_state("detect","Checking the USB board...","setup")
     try:
         # Ask the board what it is rather than telling it. Studio flashes two
@@ -375,13 +520,23 @@ def detect_factory_board(port):
             output=run_esptool(["--chip","auto","--port",port,"--baud","115200",
                                 "--before","default_reset","--after","no_reset","chip_id"])
         device,chip=identify_chip(output)
+        flash_size=""
+        if device=="remote":
+            # 2.88.1: the remote's partition table is chosen by its flash
+            # size, so read that now and refuse a board Studio has no table
+            # for before anything is written.
+            with USB_LOCK:
+                flash_size=parse_flash_size(esptool_remote(port,"no_reset","flash_id"))
+            remote_layout_for_flash(flash_size)
         SETUP_SELECTION.update({"boardDetected":True,"detectedPort":port,
-                                "detectedDevice":device,"detectedChip":chip})
+                                "detectedDevice":device,"detectedChip":chip,
+                                "detectedFlashSize":flash_size})
         label=DEVICE_SPECS[device]["label"]
         FACTORY_STATE.update({"running":False,"done":True,"progress":100,
                               "view":"dock" if device=="dock" else "setup",
-                              "status":chip+" detected - this is "+label+"."})
-        return {"ok":True,"port":port,"chip":chip,"device":device,
+                              "status":chip+(" with "+flash_size.replace("MB"," MB")+" flash" if flash_size else "")
+                                       +" detected - this is "+label+"."})
+        return {"ok":True,"port":port,"chip":chip,"device":device,"flashSize":flash_size,
                 "deviceLabel":label,"selection":SETUP_SELECTION}
     except Exception as error:
         message=(str(error)+" Studio could not enter programming mode automatically. "
@@ -435,6 +590,22 @@ def flash_remote_application(port, payload):
     reset_factory_state("flash-app","Connecting to the ESP32-S3 bootloader...","recovery")
     FACTORY_STATE["progress"]=2
     try:
+        # 2.88.1: an image has to fit the app slot of the table actually on
+        # this remote, which is 3.19 MB on the 8 MB layout and 4.69 MB on the
+        # 16 MB one. Written past its slot it would run into the next
+        # partition and the remote would not boot.
+        with USB_LOCK:
+            probe=probe_remote_flash(port,"no_reset")
+        if probe["layout"]=="blank":
+            raise RuntimeError("This remote has no partition table yet. Use Set Up a New Remote instead.")
+        if not probe["keepsSettings"]:
+            raise RuntimeError("This remote's partition table is not one Studio recognises, "
+                               "so it will not write firmware into it.")
+        if len(data)>probe["appSlot"]:
+            hint=(" Use Expand to 16 MB, which installs it and makes room."
+                  if probe["expandable"] else "")
+            raise RuntimeError("This firmware is "+format_mb(len(data))+" and this remote's app slot is "
+                               +format_mb(probe["appSlot"])+", so it does not fit."+hint)
         manifest=factory_manifest()
         with USB_LOCK:
             run_esptool([
@@ -466,6 +637,162 @@ def flash_remote_application(port, payload):
     finally:
         staged.unlink(missing_ok=True)
 
+NVS_BACKUP_DIR=DATA_DIR/"NVS Backups"
+
+def expand_remote_flash(port,payload):
+    """Recovery > Expand to 16 MB: move a 16 MB remote off the 8 MB table.
+
+    Neither OTA nor Update Firmware can do this - both write the app alone and
+    never the table, on purpose. The two layouts share nvs and otadata, so the
+    swap leaves settings, saved Wi-Fi and Bluetooth pairings where they are;
+    the NVS backup and the comparison at the end are insurance, not a
+    migration.
+
+    1. Check: ESP32-S3, 16 MB of flash, a table with nvs/otadata where both
+       layouts keep them, and not already the 16 MB layout.
+    2. Save the 20 KB NVS partition (and the old table) to NVS Backups.
+    3. Write the 16 MB table at 0x8000 and the firmware at 0x10000, then read
+       the table back.
+    4. Clear otadata so the board boots the image just written - the old
+       app1 no longer exists at its old address.
+    5. Read NVS again; if it differs from the backup, write the backup back.
+    The remote stays in its bootloader until the last step, so its firmware
+    never runs in between and cannot change NVS under the comparison."""
+    port=normalize_usb_port((port or "").strip())
+    if not port: raise RuntimeError("Choose the remote's USB serial port first.")
+    reset_factory_state("expand","Checking the remote...","recovery")
+    FACTORY_STATE["progress"]=2
+    staged=CACHE_DIR/"expand-firmware.bin"
+    try:
+        CACHE_DIR.mkdir(parents=True,exist_ok=True)
+        staged.write_bytes(payload)
+        info=inspect_firmware_file(staged)
+        if info.get("device")!="remote":
+            raise RuntimeError("That is "+DEVICE_SPECS[info.get("device","dock")]["label"]
+                               +" firmware. Expand to 16 MB installs remote firmware only.")
+        data=staged.read_bytes()
+        if info.get("kind")=="factory": data=data[REMOTE_APP0_OFFSET:]
+        layout=REMOTE_PARTITION_LAYOUTS["16MB"]
+        new_table=build_partition_table(layout)
+        if len(data)>app_slot_size(layout):
+            raise RuntimeError("This firmware is "+format_mb(len(data))+", larger than even the "
+                               +format_mb(app_slot_size(layout))+" app slot of the 16 MB layout.")
+
+        with USB_LOCK:
+            factory_log("Reading the remote's flash size and partition table...")
+            probe=probe_remote_flash(port,"no_reset")
+            factory_log("Found "+probe["chip"]+" with "+(probe["flashSize"] or "unknown").replace("MB"," MB")
+                        +" flash, "+{"8MB":"8 MB layout","16MB":"16 MB layout","blank":"no partition table",
+                                    "other":"an unrecognised layout"}[probe["layout"]]+".")
+            if probe["flashSize"]!="16MB":
+                raise RuntimeError("This remote has "+(probe["flashSize"] or "an unknown amount of")
+                                   +" flash, so there is nothing to expand into. Its 8 MB layout already uses the whole chip.")
+            if probe["layout"]=="16MB":
+                FACTORY_STATE.update({"running":False,"done":True,"progress":100,
+                    "status":"This remote already uses the 16 MB layout. Nothing was changed - "
+                             "use Update Firmware to install firmware."})
+                esptool_remote(port,"hard_reset","read_mac")
+                return
+            if probe["layout"]=="blank":
+                raise RuntimeError("This remote has no partition table yet. Use Set Up a New Remote instead.")
+            if not probe["keepsSettings"]:
+                raise RuntimeError("This remote's partition table keeps its settings somewhere other than "
+                                   "0x9000, so Studio will not swap it. Nothing was changed.")
+            FACTORY_STATE["progress"]=8
+
+            factory_log("Backing up settings (NVS)...")
+            nvs_before=read_remote_flash(port,REMOTE_NVS_OFFSET,REMOTE_NVS_SIZE)
+            old_table=read_remote_flash(port,PT_OFFSET,PT_LENGTH)
+            NVS_BACKUP_DIR.mkdir(parents=True,exist_ok=True)
+            stamp=dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+            who=(probe["mac"] or "remote").replace(":","")
+            backup_path=NVS_BACKUP_DIR/(who+"-"+stamp+"-nvs.bin")
+            backup_path.write_bytes(nvs_before)
+            (NVS_BACKUP_DIR/(who+"-"+stamp+"-partitions-8MB.bin")).write_bytes(old_table)
+            factory_log("Settings saved to "+str(backup_path))
+            FACTORY_STATE["progress"]=15
+
+            table_path=CACHE_DIR/"partitions-16MB.bin"
+            table_path.write_bytes(new_table)
+            staged.write_bytes(data)
+            factory_log("Writing the 16 MB partition table and firmware "+str(info.get("version"))+"...")
+            esptool_remote(port,"no_reset","write_flash",
+                           "--flash_mode","keep","--flash_freq","keep","--flash_size","keep",
+                           hex(PT_OFFSET),str(table_path),hex(REMOTE_APP0_OFFSET),str(staged))
+            table_path.unlink(missing_ok=True)
+            if read_remote_flash(port,PT_OFFSET,PT_LENGTH)!=new_table:
+                raise RuntimeError("The new partition table did not read back correctly. Keep the cable "
+                                   "connected and run Expand to 16 MB again; the settings backup is in "
+                                   +str(NVS_BACKUP_DIR)+".")
+            factory_log("Partition table verified.")
+
+            factory_log("Clearing otadata so the remote boots the new firmware...")
+            esptool_remote(port,"no_reset","erase_region",hex(REMOTE_OTADATA_OFFSET),hex(REMOTE_OTADATA_SIZE))
+            FACTORY_STATE["progress"]=92
+
+            factory_log("Checking settings against the backup...")
+            nvs_after=read_remote_flash(port,REMOTE_NVS_OFFSET,REMOTE_NVS_SIZE)
+            restored=False
+            if nvs_after!=nvs_before:
+                factory_log("Settings changed - writing the backup back...")
+                esptool_remote(port,"no_reset","write_flash","--flash_mode","keep","--flash_freq","keep",
+                               "--flash_size","keep",hex(REMOTE_NVS_OFFSET),str(backup_path))
+                if read_remote_flash(port,REMOTE_NVS_OFFSET,REMOTE_NVS_SIZE)!=nvs_before:
+                    raise RuntimeError("Settings could not be restored automatically. The backup is "
+                                       +str(backup_path)+" - write it to 0x9000 with esptool.")
+                restored=True
+            factory_log("Settings restored from the backup." if restored else "Settings unchanged.")
+            esptool_remote(port,"hard_reset","read_mac")
+        FACTORY_STATE.update({"running":False,"done":True,"progress":100,
+            "status":"Expanded to 16 MB and installed firmware "+str(info.get("version"))
+                     +". App slots are now "+format_mb(app_slot_size(layout))+". Settings, Wi-Fi "
+                     "and Bluetooth pairings were kept."})
+    except Exception as error:
+        message=(str(error)+" Keep the USB cable connected. If the remote does not start, "
+                 "tap its Reset button and run Expand to 16 MB again.")
+        FACTORY_STATE.update({"running":False,"done":False,"error":message,
+                              "status":"Expand to 16 MB failed."})
+    finally:
+        staged.unlink(missing_ok=True)
+        (CACHE_DIR/"partitions-16MB.bin").unlink(missing_ok=True)
+
+def remote_partition_info(port):
+    """For the Recovery tab, before an install: is this remote expandable?
+
+    Leaves the remote running its firmware again afterwards."""
+    port=normalize_usb_port((port or "").strip())
+    if not port: raise RuntimeError("Choose the remote's USB serial port first.")
+    with USB_LOCK:
+        probe=probe_remote_flash(port,"hard_reset")
+    return {"ok":True,"flashSize":probe["flashSize"],"layout":probe["layout"],
+            "appSlot":probe["appSlot"],"expandable":probe["expandable"]}
+
+def remote_image_for_detected_flash(firmware,image):
+    """The setup image with the partition table for this board's flash.
+
+    A setup image starts at 0x0 and carries a table at 0x8000 - from the
+    bundled bootstrap or from a merged factory .bin - written for one size of
+    flash. That region is replaced with Studio's own table for the size the
+    chip reported at Detect, so one image sets up 8 MB and 16 MB boards alike.
+    Returns (path to the image to write, flash size)."""
+    flash_size=SETUP_SELECTION.get("detectedFlashSize") or ""
+    layout=remote_layout_for_flash(flash_size)
+    slot=app_slot_size(layout)
+    app_bytes=int(firmware.get("appBytes") or 0)
+    if app_bytes>slot:
+        raise RuntimeError("This firmware is "+format_mb(app_bytes)+" and a remote with "
+                           +flash_size.replace("MB"," MB")+" of flash has "+format_mb(slot)
+                           +" app slots, so it does not fit. Use an older firmware for this board.")
+    data=bytearray(Path(image).read_bytes())
+    if len(data)<REMOTE_APP0_OFFSET or data[PT_OFFSET:PT_OFFSET+2]!=b"\xAA\x50":
+        raise RuntimeError("The setup image has no partition table where one belongs.")
+    data[PT_OFFSET:PT_OFFSET+PT_LENGTH]=build_partition_table(layout)
+    patched=CACHE_DIR/("OpenRemote_"+re.sub(r"[^0-9A-Za-z._-]","_",str(firmware.get("version")))
+                       +"_"+flash_size+"_setup.bin")
+    patched.parent.mkdir(parents=True,exist_ok=True)
+    patched.write_bytes(bytes(data))
+    return patched,flash_size
+
 def flash_factory_board(port):
     port=normalize_usb_port((port or "").strip())
     if not port: raise RuntimeError("Choose the ESP32 USB serial port first.")
@@ -488,10 +815,14 @@ def flash_factory_board(port):
             +"). Studio will not install it. Choose the "
             +DEVICE_SPECS[board_device]["label"]+" firmware instead.")
     spec=DEVICE_SPECS[board_device]
+    remote_flash_size=""
     reset_factory_state("flash","Connecting to the "+spec["chip"]+" bootloader...",
                         "dock" if board_device=="dock" else "setup")
     FACTORY_STATE["progress"]=2
     try:
+        if board_device=="remote":
+            image,remote_flash_size=remote_image_for_detected_flash(firmware,image)
+            factory_log("Using the "+remote_flash_size.replace("MB"," MB")+" partition table for this remote's flash.")
         manifest=factory_manifest()
         # The offset comes from selected_factory_image(), which is the only
         # place that knows what it actually built: 0x0 for anything carrying a
@@ -499,7 +830,10 @@ def flash_factory_board(port):
         # above the bootloader and partition table and therefore above NVS at
         # 0x9000, so an update keeps the dock's pairing - which matters now that
         # pairing is a precondition of updating over the air.
-        flash_size="4MB" if board_device=="dock" else str(manifest.get("flashSize","16MB"))
+        # The remote's size is the one its chip reported, not the manifest's
+        # fixed 16MB: esptool stamps it into the bootloader header, and an
+        # 8 MB board told it has 16 MB would try to read past its own flash.
+        flash_size="4MB" if board_device=="dock" else (remote_flash_size or str(manifest.get("flashSize","16MB")))
         flash_freq="80m" if board_device=="dock" else str(manifest.get("flashFrequency","80m"))
         with USB_LOCK:
             run_esptool([
@@ -1716,7 +2050,12 @@ def serial_readline(port_obj,fd,timeout=8):
             while b"\n" in buf:
                 line,buf=buf.split(b"\n",1)
                 text=line.decode("utf-8","ignore").strip()
-                if text.startswith("ORUSB "): return text[6:]
+                # 2.88.3: the remote's own log lines share this port and come
+                # from other tasks too, so one can land in front of a reply
+                # ("WiFi: ...ORUSB ACK 1024"). Take the reply wherever it
+                # starts on the line, not only at the beginning.
+                at=text.rfind("ORUSB ")
+                if at>=0: return text[at+6:]
     raise TimeoutError("No OpenRemote USB response. Check the port and that the remote is awake.")
 def usb_handshake(port_obj,fd,timeout=30):
     deadline=time.time()+timeout
@@ -1732,9 +2071,22 @@ def usb_handshake(port_obj,fd,timeout=30):
             last_error=str(e)
         time.sleep(0.35)
     raise TimeoutError((last_error or "No OpenRemote USB response")+". Make sure firmware 1.24 or newer is installed, the remote is awake, and Arduino Serial Monitor is closed.")
+def version_key(version):
+    """Sortable form of an OpenRemote version string.
+
+    Upstream versions are two-part decimals compared as numbers ("5.86" <
+    "6.12"), so the first two parts are still read as one float. This fork
+    adds a third part ("6.12.3"), which float() rejected outright - so every
+    USB feature with a minimum version refused fork firmware as too old.
+    Any parts after the second now break ties instead."""
+    parts=re.findall(r"[0-9]+",str(version or ""))
+    if not parts: raise ValueError("no version in "+repr(version))
+    head=float(parts[0]+("."+parts[1] if len(parts)>1 else ""))
+    return (head,)+tuple(int(p) for p in parts[2:])
+
 def firmware_at_least(response,minimum):
     try:
-        return float(str(response.get("firmwareVersion","0")))>=float(minimum)
+        return version_key(response.get("firmwareVersion","0"))>=version_key(minimum)
     except Exception:
         return False
 def require_usb_firmware(response,minimum="1.24"):
@@ -1775,9 +2127,18 @@ def serial_upload_payload(port_obj,fd,header,payload,progress=None):
             result=json.loads(response)
             if not result.get("ok"): raise RuntimeError(result.get("error","Remote rejected the upload."))
             return result
-        match=re.fullmatch(r"ACK (\d+)",response)
+        if response.startswith("{"):
+            # The remote stopped the upload and said why (SD write failed,
+            # timed out, not a valid file...). Show that, not a generic error.
+            try: result=json.loads(response)
+            except Exception: result={}
+            raise RuntimeError("Remote stopped the upload after %d of %d byte(s): %s"
+                               %(sent,len(payload),result.get("error") or response[:160]))
+        match=re.search(r"ACK (\d+)",response)
         if not match or int(match.group(1))!=sent:
-            raise RuntimeError("Remote upload acknowledgement was missing or out of sequence.")
+            raise RuntimeError("Remote upload acknowledgement was missing or out of sequence "
+                               "(expected ACK %d after %d of %d byte(s), got %r)."
+                               %(sent,sent,len(payload),response[:80]))
     raise RuntimeError("USB upload contained no data.")
 
 def _usb_import_device(port,id):
@@ -2721,6 +3082,30 @@ class Handler(BaseHTTPRequestHandler):
             if not port or not name:
                 self.send_data(json.dumps({"error":"Missing port or backup name."}),"application/json",400); return
             self.send_data(json.dumps(usb_restore_backup(port,name),ensure_ascii=False),"application/json")
+        elif self.path.startswith("/usb/partition-info"):
+            if factory_job_running():
+                self.send_data(json.dumps({"ok":False,"error":"Another operation is already running."}),"application/json",409); return
+            try:
+                request=self.read_json()
+                self.send_data(json.dumps(remote_partition_info(request.get("port",""))),"application/json")
+            except Exception as e:
+                self.send_data(json.dumps({"ok":False,"error":str(e)}),"application/json",400)
+        elif self.path.startswith("/usb/expand-flash"):
+            if factory_job_running():
+                self.send_data(json.dumps({"ok":False,"error":"Another operation is already running."}),"application/json",409); return
+            query=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            port=(query.get("port",[""])[0] or "").strip()
+            length=int(self.headers.get("Content-Length","0") or 0)
+            payload=self.rfile.read(length) if length else b""
+            if not port:
+                self.send_data(json.dumps({"ok":False,"error":"Choose the remote's USB serial port first."}),"application/json",400); return
+            if not payload:
+                self.send_data(json.dumps({"ok":False,"error":"Choose a firmware .bin file first."}),"application/json",400); return
+            try:
+                start_factory_job(expand_remote_flash,(port,payload))
+            except Exception as e:
+                self.send_data(json.dumps({"ok":False,"error":str(e)}),"application/json",400); return
+            self.send_data(json.dumps({"ok":True,"bytes":len(payload)}),"application/json")
         elif self.path.startswith("/usb/flash-firmware"):
             if factory_job_running():
                 self.send_data(json.dumps({"ok":False,"error":"Another operation is already running."}),"application/json",409); return

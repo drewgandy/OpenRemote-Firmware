@@ -72,6 +72,10 @@ Writes firmware, partition table and a complete SD card to a blank board in one
 pass. This is the only step that genuinely needs a USB cable, and it is a
 one-time job.
 
+From 2.88.1 Studio reads the board's flash size at **Detect** and writes the
+matching partition table: 3.19 MB app slots on an 8 MB board, 4.69 MB on a
+16 MB one. Any other flash size is refused.
+
 ### New Dock
 The same thing for a dock: flashes an ESP32-C3 and prepares it for pairing.
 After the first flash, every later dock update goes over the air.
@@ -83,6 +87,12 @@ For a remote that will not boot or has lost its configuration:
   saved Wi-Fi, Bluetooth pairings, devices, activities and display options all
   survive. Use this rather than *Setup New Remote*, which deliberately erases
   everything.
+- **Expand to 16 MB** — moves a 16 MB remote that is still on the older 8 MB
+  layout onto the 16 MB one and installs a firmware `.bin` with it. Settings,
+  Wi-Fi and pairings are kept: the two layouts share the settings area, and
+  Studio backs it up to *NVS Backups* in its data folder first and writes it
+  back if anything changed. **Update Firmware** offers this automatically when
+  it finds such a remote. OTA and Update Firmware never change the table.
 - **Install WebConfig** — restores the browser configurator to the SD card.
 - **Prepare SD Card** — rebuilds the folder structure a remote expects.
 - **Load Backup** and **Load .IR File** — restore a saved configuration.
