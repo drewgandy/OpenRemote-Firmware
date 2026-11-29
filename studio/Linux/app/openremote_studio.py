@@ -4,7 +4,7 @@ import contextlib, datetime as dt, glob, hashlib, io, json, os, re, select, shut
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-APP_VERSION="2.88.2"
+APP_VERSION="2.88.3"
 SERIAL_BAUD=460800
 # 2.68 adds Linux as a third supported platform. Until now every non-Windows
 # branch in this file assumed macOS outright - AppleScript dialogs, diskutil,
@@ -2050,7 +2050,12 @@ def serial_readline(port_obj,fd,timeout=8):
             while b"\n" in buf:
                 line,buf=buf.split(b"\n",1)
                 text=line.decode("utf-8","ignore").strip()
-                if text.startswith("ORUSB "): return text[6:]
+                # 2.88.3: the remote's own log lines share this port and come
+                # from other tasks too, so one can land in front of a reply
+                # ("WiFi: ...ORUSB ACK 1024"). Take the reply wherever it
+                # starts on the line, not only at the beginning.
+                at=text.rfind("ORUSB ")
+                if at>=0: return text[at+6:]
     raise TimeoutError("No OpenRemote USB response. Check the port and that the remote is awake.")
 def usb_handshake(port_obj,fd,timeout=30):
     deadline=time.time()+timeout
@@ -2122,9 +2127,18 @@ def serial_upload_payload(port_obj,fd,header,payload,progress=None):
             result=json.loads(response)
             if not result.get("ok"): raise RuntimeError(result.get("error","Remote rejected the upload."))
             return result
-        match=re.fullmatch(r"ACK (\d+)",response)
+        if response.startswith("{"):
+            # The remote stopped the upload and said why (SD write failed,
+            # timed out, not a valid file...). Show that, not a generic error.
+            try: result=json.loads(response)
+            except Exception: result={}
+            raise RuntimeError("Remote stopped the upload after %d of %d byte(s): %s"
+                               %(sent,len(payload),result.get("error") or response[:160]))
+        match=re.search(r"ACK (\d+)",response)
         if not match or int(match.group(1))!=sent:
-            raise RuntimeError("Remote upload acknowledgement was missing or out of sequence.")
+            raise RuntimeError("Remote upload acknowledgement was missing or out of sequence "
+                               "(expected ACK %d after %d of %d byte(s), got %r)."
+                               %(sent,sent,len(payload),response[:80]))
     raise RuntimeError("USB upload contained no data.")
 
 def _usb_import_device(port,id):
