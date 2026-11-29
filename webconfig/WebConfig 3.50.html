@@ -4882,6 +4882,7 @@
         <summary><h2>OpenRemote Dock</h2></summary>
         <div class="settingsDisclosureBody">
           <div class="settingRow"><div><div class="settingName">ESP-NOW</div><div class="settingHint">Send commands to a paired blaster dock over ESP-NOW, Espressif's peer-to-peer Wi-Fi protocol</div></div><label class="switch"><input type="checkbox" id="espNowEnabled"><span></span></label></div>
+          <div class="dockRelayNotice" id="espNowSyncNotice" role="status" style="margin:0 0 12px" hidden></div>
           <div class="wifiConnectionSummary">
             <div><div class="settingName" id="espNowSettingsName">0 paired</div><div class="settingHint" id="espNowSettingsHint">Search finds a dock that's currently in pairing mode.</div></div>
             <button class="smallBtn" id="espNowScanBtn" type="button">Search for devices</button>
@@ -10824,8 +10825,37 @@
     };
   }
 
+  /*
+    Search runs on the remote, which refuses while ITS ESP-NOW setting is off.
+    Turning the switch on here changes nothing there until a sync, so say so
+    next to the button instead of letting the search fail.
+  */
+  var remoteEspNowEnabled=null;   // null until the remote has said.
+  var espNowApplying=false;       // Synced; waiting for the remote to confirm.
+
+  function renderEspNowSyncGate(){
+    var notice=document.getElementById("espNowSyncNotice");
+    var toggle=document.getElementById("espNowEnabled");
+    var button=document.getElementById("espNowScanBtn");
+    if(!notice || !toggle || !button) return;
+    var message="";
+    if(remoteEspNowEnabled===false){
+      if(espNowApplying) message="Applying the change on the remote\u2026";
+      else if(toggle.checked) message="Sync before searching: ESP-NOW is on here but not yet on the remote. Click \u201CClick here to Sync\u201D at the top.";
+      else message="To search for a dock, turn ESP-NOW on, then sync.";
+    }
+    notice.textContent=message;
+    notice.hidden=!message;
+    /* A running search owns the button until it finishes. */
+    if(!espNowScanPollTimer && button.textContent!=="Listening..."){
+      button.disabled=!!message;
+      button.style.cursor=message ? "not-allowed" : "";
+    }
+  }
+
   function applyRemoteStatus(status){
     remoteLiveStatus=status && typeof status==="object" ? Object.assign({},status) : null;
+    if(status && typeof status.espNowEnabled!=="undefined") remoteEspNowEnabled=status.espNowEnabled===true;
     var state=document.getElementById("deviceConnectionState");
     if(state) state.textContent="Remote firmware "+(status.firmwareVersion || "unknown");
     var mayRefreshControls=hasUnsyncedChanges!==true && syncInProgress!==true;
@@ -10970,6 +11000,7 @@
     if(widgetModal && widgetModal.classList.contains("open")) renderCanvasWidgetPreview();
     updateWifiPreview();
     updateBluetoothPreview();
+    renderEspNowSyncGate();
   }
 
   function loadRemoteStatus(){
@@ -11614,6 +11645,7 @@
   function stopEspNowScanPoll(){
     if(espNowScanPollTimer){ window.clearTimeout(espNowScanPollTimer); espNowScanPollTimer=null; }
     if(espNowScanBtn){ espNowScanBtn.disabled=false; espNowScanBtn.textContent="Search for devices"; }
+    renderEspNowSyncGate();
   }
 
   function pollEspNowScan(){
@@ -11637,6 +11669,8 @@
     }
     poll();
   }
+
+  if(espNowEnabled) espNowEnabled.addEventListener("change",renderEspNowSyncGate,false);
 
   if(espNowScanBtn) espNowScanBtn.addEventListener("click",function(){
     espNowScanBtn.disabled=true;espNowScanBtn.textContent="Listening...";
@@ -18014,6 +18048,7 @@
     }
     pillTransfer.active=false;
     if(label) label.textContent=isSynced ? "Synchronised" : "Click here to Sync";
+    renderEspNowSyncGate();
   }
 
   var syncInProgress=false;
@@ -18980,6 +19015,7 @@
       return uploadRuntimePayload(buildRuntimePayload());
     }).then(function(){
       syncInProgress=false;
+      espNowApplying=true;
       setSyncState(true);
       /* Skipping a theme is not a failed sync, but it should not be silent. */
       if(themeSyncSkips.length){
@@ -18993,7 +19029,14 @@
         label.textContent="Synchronised (credentials not saved)";
         label.title="Could not save: "+serviceCredentialSyncSkips.join(", ");
       }
-      window.setTimeout(function(){loadRemoteStatus().catch(function(){});},650);
+      /* The remote reloads 1.2 s after accepting a sync. Asking sooner returns
+         the old settings and puts the switches back where they were. */
+      window.setTimeout(function(){
+        loadRemoteStatus().catch(function(){}).then(function(){
+          espNowApplying=false;
+          renderEspNowSyncGate();
+        });
+      },2500);
     }).catch(function(error){
       syncInProgress=false;
       setSyncState(false);
